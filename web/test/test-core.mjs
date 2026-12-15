@@ -112,6 +112,30 @@ test("parseCounts rejects zero, decimals and text with a stable code", () => {
   assert.throws(() => Core.parseCounts("a,b"), (e) => e.code === "NOT_WHOLE");
 });
 
+test("parseCounts rejects malformed brackets and trailing junk", () => {
+  const bad = [
+    "[1,5]324234324",  // text after the closing bracket (screenshot case)
+    "[1,2",            // unclosed bracket
+    "1,2]",            // stray closing bracket
+    "[[1,2]]",         // nested brackets
+    "[1,2]extra",      // suffix
+    "prefix[1,2]",     // prefix
+    "[1,2][3,4]",      // two bracketed groups
+    "1,,2",            // doubled separator
+    "1,2,",            // trailing separator
+    ",1,2",            // leading separator
+    "[abc]",           // non-numeric inside brackets
+  ];
+  for (const input of bad) {
+    assert.throws(() => Core.parseCounts(input),
+      (e) => e.code === "INVALID_FORMAT" || e.code === "NOT_WHOLE",
+      "expected " + JSON.stringify(input) + " to be rejected");
+  }
+  // The screenshot input must never be silently parsed into any counts.
+  assert.throws(() => Core.parseCounts("[1,5]324234324"),
+    (e) => e.code === "INVALID_FORMAT");
+});
+
 const failed = results.filter(([, ok]) => !ok);
 console.log("\n" + (results.length - failed.length) + "/" + results.length + " unit tests passed");
 if (failed.length) process.exit(1);

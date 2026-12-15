@@ -27,6 +27,7 @@
   function errMsg(e) {
     if (!e) return t("errGeneric", { msg: "" });
     switch (e.code) {
+      case "INVALID_FORMAT": return t("errInvalidFormat");
       case "NOT_WHOLE": return t("errNotWhole", { x: e.value });
       case "TOO_SMALL": return t("errTooSmall", { n: e.value });
       case "MISMATCH": return t("errMismatch", e.message2 || {});

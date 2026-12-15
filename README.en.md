@@ -76,7 +76,7 @@ Safari and Firefox download results to your Downloads folder instead of writing 
 
 ## Tests
 
-Unit tests cover the core logic; browser tests verify UI behaviour in real Chrome. 58 checks total.
+Unit tests cover the core logic; browser tests verify UI behaviour in real Chrome. 61 checks total.
 
 ```bash
 npm run test:unit    # unit tests only

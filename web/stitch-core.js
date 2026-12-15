@@ -179,11 +179,44 @@
   /**
    * Parse "[1, 4, 4, 1]", "1,4,4,1" or the Chinese "1，4，4，1" into
    * [1,4,4,1]. Throws on bad input. Full-width brackets are accepted too.
+   * A bracket pair, when present, must wrap the whole expression; stray or
+   * unmatched brackets and text after the closing bracket are rejected.
    */
   function parseCounts(text) {
-    var s = String(text).trim().replace(/[\[\]\uFF3B\uFF3D]/g, "");
+    var original = String(text).trim();
+    var s = original;
     if (!s) return [];
-    var parts = s.split(/[,\uFF0C\u3001\s]+/).filter(function (x) { return x !== ""; });
+
+    function invalidFormat() {
+      var e = new Error("Invalid count format: " + original);
+      e.code = "INVALID_FORMAT";
+      e.value = original;
+      return e;
+    }
+
+    // Allow exactly one matched bracket pair wrapping the whole expression.
+    var open = s.charAt(0), close = s.charAt(s.length - 1);
+    var bracketed = (open === "[" && close === "]") ||
+                    (open === "\uFF3B" && close === "\uFF3D");
+    if (bracketed) s = s.slice(1, -1).trim();
+
+    // Any bracket left inside means mismatched/nested/extra brackets.
+    if (/[\[\]\uFF3B\uFF3D]/.test(s)) throw invalidFormat();
+    if (!s) throw invalidFormat();
+
+    // Split on commas (ASCII / Chinese / enumeration). An empty comma
+    // segment means a leading, trailing or doubled separator.
+    var commaParts = s.split(/[,\uFF0C\u3001]/);
+    if (commaParts.some(function (x) { return x.trim() === ""; })) throw invalidFormat();
+
+    // Whitespace is also accepted as a separator between numbers.
+    var parts = [];
+    commaParts.forEach(function (chunk) {
+      chunk.trim().split(/\s+/).forEach(function (tok) {
+        if (tok !== "") parts.push(tok);
+      });
+    });
+
     var out = parts.map(function (x) {
       if (!/^\d+$/.test(x)) {
         var bad = new Error("Not a whole number: " + x);

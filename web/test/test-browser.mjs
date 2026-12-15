@@ -441,6 +441,34 @@ async function main() {
       typedResult.counts.join(",") === "1,4,4,1" && typedResult.groups === 4,
       JSON.stringify({ typedSetup, typedResult }));
 
+    // ---- malformed syntax shows a localized error and disables Stitch ----
+    const badFormat = await cdp.eval(`(() => {
+      const app = window.__stitchApp;
+      const input = document.getElementById("countsInput");
+      const hint = document.getElementById("arrayHint");
+      const out = [];
+      [ "[1,5]324234324", "[1,2", "1,2]", "1,,2" ].forEach((v) => {
+        input.value = v;
+        app.applyCounts();
+        out.push({ value: v, hint: hint.textContent,
+                   cls: hint.className,
+                   counts: app.state.counts.slice(),
+                   runDisabled: document.getElementById("runBtn").disabled });
+      });
+      input.value = "[1, 4, 4, 1]";
+      app.applyCounts();
+      return { cases: out, recovered: app.state.counts.slice(),
+               runEnabled: !document.getElementById("runBtn").disabled };
+    })()`);
+    check("malformed counts show a localized format error and disable Stitch",
+      badFormat.cases.every((c) =>
+        c.hint.includes("格式不正确") && c.cls.includes("err-text") &&
+        c.counts.length === 0 && c.runDisabled === true),
+      JSON.stringify(badFormat.cases));
+    check("valid input recovers after a format error",
+      badFormat.recovered.join(",") === "1,4,4,1" && badFormat.runEnabled === true,
+      JSON.stringify(badFormat));
+
     // ---- Save-to picker opens immediately, without pressing Stitch ----
     const dest = await cdp.eval(`(async () => {
       const calls = [];
