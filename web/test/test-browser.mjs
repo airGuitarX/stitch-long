@@ -192,6 +192,8 @@ async function main() {
       lang.header === "多图拼条漫助手", lang.title + " / " + lang.header);
     check("header explains the default same-size input assumption",
       lang.sub.includes("默认输入的多图为同一尺寸") && lang.sub.includes("居中"), lang.sub);
+    check("header highlights the CSP/Procreate webtoon use case",
+      lang.sub.includes("CSP") && lang.sub.includes("Procreate") && lang.sub.includes("条漫"), lang.sub);
     check("no-account/offline note sits at the top, not the bottom",
       lang.footerNote.includes("无账号、不上传、无服务器") &&
       lang.footerNote.includes("离线使用") && lang.footerAtBottom === false, JSON.stringify(lang));

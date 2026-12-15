@@ -1,8 +1,19 @@
 # 多图拼条漫助手 (Stitch Long)
 
-Turn paginated images (webpage screenshots, comic pages, scanned spreads) into **one long vertical image**. Input images are assumed to share the same size; narrower ones are centered with white padding.
+**Built for one job: stitching same-size images, in order, into one long image (a webtoon strip).** The main use case is turning a large set of single comic pages exported from **CLIP STUDIO PAINT (CSP)** or **Procreate** into a webtoon. When a CSP project contains spread pages it cannot export a strip directly, and long comics are too many pages for most SNS feeds — so the pages have to be merged into one long strip.
+
+This tool exists because of three frustrations: no good local stitcher online, no trust in services that require uploading images, and no desire to open Photoshop and align pages by hand. So it does one thing only — stitch same-size images locally in your browser. Input images are assumed to share the same size; narrower ones are centered with white padding.
 
 The web UI is Chinese by default; use the switcher in the header for English. This file is the English version of the main README.
+
+## Use cases
+
+- Turn CSP / Procreate comic pages into a webtoon, including projects with spread pages.
+- Publish long comics as one long image on SNS, blogs or newsletters.
+- Merge same-size screenshots, scanned pages or paginated artwork in filename order.
+- Avoid uploading images to third-party services and avoid manual Photoshop work.
+
+Keywords: image stitcher, webtoon maker, comic page merger, CSP to webtoon, Procreate comic, spread to webtoon, same-size image stitcher, browser-local, no upload.
 
 Two ways to group pages:
 
@@ -76,7 +87,7 @@ Safari and Firefox download results to your Downloads folder instead of writing 
 
 ## Tests
 
-Unit tests cover the core logic; browser tests verify UI behaviour in real Chrome. 61 checks total.
+Unit tests cover the core logic; browser tests verify UI behaviour in real Chrome. 62 checks total.
 
 ```bash
 npm run test:unit    # unit tests only
