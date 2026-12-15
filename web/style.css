@@ -28,6 +28,7 @@ main { max-width: 760px; margin: 0 auto; padding: 32px 18px 56px; }
 header h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
 header .sub { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; }
 header .sub strong { color: var(--ok); font-weight: 600; }
+header .footer-note { margin: -10px 0 22px; color: var(--muted); font-size: 12.5px; }
 .lang { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .lang select { padding: 5px 8px; font-size: 12.5px; }
 
@@ -169,4 +170,3 @@ select {
   margin: 0 0 4px; font-size: 13px; color: var(--muted); font-weight: 600;
 }
 
-footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 18px; }

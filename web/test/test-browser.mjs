@@ -179,6 +179,8 @@ async function main() {
       title: document.title,
       header: document.querySelector("h1").textContent,
       sub: document.querySelector(".sub").textContent,
+      footerNote: document.querySelector("header .footer-note").textContent,
+      footerAtBottom: !!document.querySelector("footer, main > .footer-note"),
       select: document.getElementById("langSelect").value,
       notice: document.querySelector(".notice p").textContent
     })`);
@@ -190,6 +192,9 @@ async function main() {
       lang.header === "多图拼条漫助手", lang.title + " / " + lang.header);
     check("header explains the default same-size input assumption",
       lang.sub.includes("默认输入的多图为同一尺寸") && lang.sub.includes("居中"), lang.sub);
+    check("no-account/offline note sits at the top, not the bottom",
+      lang.footerNote.includes("无账号、不上传、无服务器") &&
+      lang.footerNote.includes("离线使用") && lang.footerAtBottom === false, JSON.stringify(lang));
     check("privacy note shows a localized permission prompt",
       lang.notice.includes("允许此网站查看和复制文件吗？") &&
       !lang.notice.includes("Allow this site") && lang.notice.includes("不会离开"), lang.notice);

@@ -80,7 +80,7 @@ Playwright isn't needed: the repo ships **zero-dependency** tests that drive hea
 
 ```bash
 npm run test:unit    # pure-logic unit tests, no browser
-npm test             # unit tests + 47 real-browser checks
+npm test             # unit tests + 48 real-browser checks
 ```
 
 The browser suite covers the Chinese default and language toggle, live counts editing and localized errors, immediate destination-folder picker, Chinese directory paths and grouping, canvas dimensions/centring/encoding, and — importantly — that **no image data is ever sent over the network**. Chrome is required; override its path with `CHROME_PATH=/path/to/chrome`. See `web/README.md` (Chinese) for details.

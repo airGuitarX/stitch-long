@@ -80,7 +80,7 @@ Safari 和 Firefox 会把结果下载到“下载”文件夹。手机浏览器�
 
 ```bash
 npm run test:unit    # 纯逻辑单元测试，毫秒级，不需要浏览器
-npm test             # 单元测试 + 真实浏览器测试（57 项）
+npm test             # 单元测试 + 真实浏览器测试（58 项）
 ```
 
 浏览器测试覆盖：中文默认语言与中英切换、数组模式实时编辑与错误提示、输出文件夹选择立即弹窗、中文目录读取与分组、画布尺寸/居中/编码、以及“无上传请求”。需要本机装有 Google Chrome；可用 `CHROME_PATH=/path/to/chrome npm run test:browser` 指定路径。详见 [web/README.md](web/README.md)。
