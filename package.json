@@ -2,10 +2,12 @@
   "name": "stitch-long-web",
   "version": "1.0.0",
   "private": true,
-  "description": "Browser-based tool that stitches paginated images into long vertical images. Runs entirely locally - nothing is uploaded.",
+  "description": "Browser-based tool that stitches paginated images into long vertical images. Runs entirely locally - nothing is uploaded. Chinese-first UI.",
   "scripts": {
     "serve": "python3 -m http.server 8080 --directory web",
-    "test": "node web/test/test-browser.mjs"
+    "test": "node web/test/test-core.mjs && node web/test/test-browser.mjs",
+    "test:unit": "node web/test/test-core.mjs",
+    "test:browser": "node web/test/test-browser.mjs"
   },
   "license": "MIT"
 }

@@ -1,83 +1,116 @@
-# Stitch Long
+# 多图拼条漫助手
 
-Turn paginated images (webpage screenshots, comic pages, scanned spreads) into **one long vertical image**.
+把分页图片（网页截图、漫画页、扫描跨页）拼成**一张纵向长图**。默认输入的多图为同一尺寸；宽度不同的图片会自动居中、空白处补白。
 
-Two ways to group pages:
+网页版**默认中文**，右上角可切换 English。英文版说明见 [README.en.md](README.en.md)。
 
-- **Folder mode** — each subfolder becomes one long image. Loose images in the root are left alone.
-- **Array mode** — flat pages split by counts: `[1, 4, 4, 1]` over 10 pages gives *1 alone, 4 merged, 4 merged, 1 alone*.
+两种分组方式：
 
-**Nothing is uploaded.** There is no server, no account, no analytics. The page is a static file that runs entirely in your browser — your images never leave your computer.
+- **文件夹模式** —— 每个子文件夹拼成一张长图，根目录的散图完全不动。
+- **数组模式** —— 按数字把平铺的页面分段：`[1, 4, 4, 1]` 表示 10 页拼成 *1 张单页 + 4 页合并 + 4 页合并 + 1 张单页*。数字可以直接修改，边输入边更新预览；也支持中文逗号 `1，4，4，1`。**只读取所选根目录里的图片，子文件夹会被忽略**（界面里也写了这一点）。
+
+来源处不再显示笼统的总数，改成在两个模式选项后各显示**该模式可用张数**：选中的文件夹有 6 张根目录图片 + 13 张子文件夹图片时，「文件夹模式」后显示「19 张可拼」（递归统计），「指定拼图数量模式」后显示「当前目录下 6 张可拼」（不含子文件夹）。
+
+输出默认打包成 `拼图结果.zip` 一次下载（英文界面为 `stitch-long.zip`）；也可以在“打包方式”里改成逐个下载。
+
+点击「开始拼接」后，**进度条和完成提示就出现在按钮正下方**（不再藏在页面底部的结果卡片里）：处理时逐段推进并显示当前段落，完成后进度条收起，换成醒目的绿色横幅「处理完成」，明确写出生成的文件名、张数以及下载去向。浏览器授权过下载后第二次会自动下载、不再弹系统提示，这个横幅就是你确认工作已完成的依据。
 
 ---
 
-## Use it on the web
+## 关于“上传到网站”的提示（重要）
 
-Open the GitHub Pages URL, pick your folder, press Stitch. Results land in your Downloads folder (or a folder you choose, in Chrome/Edge).
+本工具**没有服务器、没有账号、没有云存储、没有统计代码**。图片只在你自己的浏览器里读取、拼接、保存。
 
-The page is also plain static files — save the `web/` folder to your disk and open `index.html` to run it completely offline.
+- 在 Chrome / Edge 上，“选择文件夹”使用浏览器的文件夹权限接口。中文界面的提示写作「允许此网站查看和复制文件吗？」（英文浏览器对应 “Allow this site to view and copy files?”）— 这是**本地读取授权**，不是上传。实际弹窗语言跟随**浏览器界面语言**，不受页面语言切换影响；页面里的说明文字会随中/英界面切换。
+- 在 Safari / Firefox 或旧版浏览器上，会回退到普通文件选择器。浏览器可能显示“上传 N 个文件到该网站？”——这是**浏览器自己的措辞**，含义只是“允许本页读取你选中的本地文件”，并不代表图片会被发送出去。页面上已经用蓝框说明了这一点。
+- 不放心的话，直接断网再打开页面：功能完全正常。自动化测试也会断言**零个跨域请求、零个 POST/PUT 上传请求**。
 
-## Use it from the terminal
+中文文件夹名、中文文件名都可以正常处理。
+
+---
+
+## 在网页上使用
+
+打开 GitHub Pages 地址，选择来源，按“开始拼接”。结果会下载到“下载”文件夹；Chrome / Edge 也可以点击“选择文件夹…”直接授权并写入指定目录（选完立刻弹窗，不需要等到按“开始拼接”）。
+
+也可以把 `web/` 文件夹整体保存到本地，双击 `index.html` 离线使用。
+
+## 在终端使用
 
 ```bash
 ./stitch_long.py --root "/path/to/book"
 ```
 
-Folder mode only. See `stitch/README.md` for details, or `--help`.
+仅支持文件夹模式。详见 [stitch/README.md](stitch/README.md) 或 `--help`。
 
 ---
 
-## Rules
+## 拼接规则
 
-- **Nothing is cropped.** Every row of every source page is copied through. Blank space in a page layout is usually deliberate — a panel that starts lower down, a text column pushed to one side — so auto-trimming would cut real content.
-- **Nothing is rescaled.** Narrower pages are centred on a white canvas at their original size. Nothing is upscaled or sharpened.
-- Pages stack in **natural filename order**: `p2` before `p10`, `ch2` before `ch10`.
-- Output is **named after the pages that went into it**: `p2.jpg` + `p3.jpg` → `p2p3.jpg`.
+- **不裁剪**：每一页的每一行都原样拼进去。分页图里的留白通常是版式的一部分，自动裁白边会切掉真实内容。
+- **不缩放**：较窄的页面在原尺寸下居中放在白色画布上，不放大、不锐化。
+- 页面按**文件名自然顺序**排列：`p2` 在 `p10` 之前，`ch2` 在 `ch10` 之前。
+- 输出**以参与拼图的图片名命名**：`p2.jpg` + `p3.jpg` → `p2p3.jpg`。
 
-## Quality
+## 画质
 
-Stitching is pure copy-paste — every source pixel lands on the canvas unchanged.
+拼接是纯复制粘贴，每个源像素原样落到画布上。
 
-| Output | Result |
+| 输出 | 结果 |
 |---|---|
-| JPEG quality 100 | Visually identical to the source. Browser encoding may differ by a value or two from Pillow's encoder. |
-| PNG | **Pixel-exact.** Lossless, but larger files. |
+| JPEG 质量 100 | 肉眼与源文件一致；浏览器编码器与 Pillow 可能有 1~2 个色阶的差异。 |
+| PNG | **逐像素完全一致**，但文件更大。 |
 
-## Browser support
+## 浏览器支持
 
-| Feature | Chrome / Edge | Safari | Firefox |
+| 功能 | Chrome / Edge | Safari | Firefox |
 |---|---|---|---|
-| Pick a folder | ✅ | ✅ | ✅ |
-| Stitch, JPEG / PNG | ✅ | ✅ | ✅ |
-| Save into a folder you choose | ✅ | ❌ | ❌ |
-| Pick individual files | ✅ | ✅ | ✅ |
+| 选择来源文件夹 | ✅（本地读取授权，无“上传”字样） | ✅ | ✅ |
+| 拼接、JPEG / PNG | ✅ | ✅ | ✅ |
+| 写入选定的输出文件夹 | ✅ | ❌ | ❌ |
+| 选择单张图片 | ✅ | ✅ | ✅ |
 
-Safari and Firefox download results to your Downloads folder instead of writing into a chosen folder. Mobile browsers can pick images but not folders.
+Safari 和 Firefox 会把结果下载到“下载”文件夹。手机浏览器只能选图片，不能选文件夹。
 
 ---
 
-## Repository layout
+## 测试
+
+不需要 Playwright：项目自带**零依赖**测试，直接驱动无头 Chrome 的 DevTools 协议。
+
+```bash
+npm run test:unit    # 纯逻辑单元测试，毫秒级，不需要浏览器
+npm test             # 单元测试 + 真实浏览器测试（57 项）
+```
+
+浏览器测试覆盖：中文默认语言与中英切换、数组模式实时编辑与错误提示、输出文件夹选择立即弹窗、中文目录读取与分组、画布尺寸/居中/编码、以及“无上传请求”。需要本机装有 Google Chrome；可用 `CHROME_PATH=/path/to/chrome npm run test:browser` 指定路径。详见 [web/README.md](web/README.md)。
+
+---
+
+## 目录结构
 
 ```
 web/
-  index.html        the page
-  style.css         styling
-  stitch-core.js    pure logic: sorting, grouping, partitioning, naming
-  stitch-canvas.js  browser: decode, stitch, encode, save
-  app.js            UI wiring
+  index.html        页面（默认中文，含语言切换）
+  style.css         样式
+  i18n.js           中英文文案与语言切换
+  stitch-core.js    纯逻辑：排序、分组、分段、命名
+  stitch-canvas.js  浏览器：解码、拼接、编码、保存、文件夹权限
+  app.js            UI 逻辑
+  test/             单元测试 + 浏览器测试
 stitch/
-  stitch_long.py    the command-line version (Python + Pillow)
-  README.md
+  stitch_long.py    命令行版本（Python + Pillow）
+  README.md         命令行版本说明
 ```
 
-`stitch-core.js` is dependency-free plain JavaScript, so it can be unit-tested in Node.
+`stitch-core.js` 是零依赖的普通 JavaScript，可以直接在 Node 里单测。
 
-## Requirements for the CLI
+## 命令行版本的依赖
 
 ```bash
 python3 -m pip install pillow
 ```
 
-## Privacy
+## 隐私
 
-The page loads only its own HTML, CSS and JavaScript. Images are read from disk by the browser, stitched on the local canvas, and saved to disk. No image data is ever sent over the network — you can verify this by turning off your Wi-Fi and using the page; it still works.
+页面只加载自己的 HTML、CSS 和 JavaScript。图片由浏览器从磁盘读取，在本地画布上拼接，再保存回磁盘。任何图片数据都不会通过网络发送——断网测试即可验证。

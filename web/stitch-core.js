@@ -28,6 +28,36 @@
     return IMAGE_EXTS.indexOf(extOf(name)) >= 0 && name.charAt(0) !== ".";
   }
 
+  /**
+   * True for an image directly inside the picked root (or picked as a loose
+   * file). Images inside subfolders are false — array mode uses only these.
+   * relPath examples:
+   *   "p1.jpg"              -> true (individual file picker)
+   *   "book/p1.jpg"         -> true (folder picker, root level)
+   *   "book/ch1/p1.jpg"     -> false (inside a subfolder)
+   */
+  function isRootImage(entry) {
+    if (!entry) return false;
+    var relPath = entry.relPath || entry.name || "";
+    var rel = splitRel(relPath);
+    if (!isImage(rel.name)) return false;
+    return rel.parts.length <= 1;
+  }
+
+  /**
+   * Count images by scope, so the UI can explain why the header number
+   * (all images read) differs from the array-mode number (root images only).
+   */
+  function countImages(files) {
+    var list = files || [];
+    var root = 0, nested = 0;
+    list.forEach(function (f) {
+      if (isRootImage(f)) root++;
+      else if (isImage(f.name)) nested++;
+    });
+    return { files: list.length, images: root + nested, root: root, nested: nested };
+  }
+
   /** Natural sort key: p2 < p10, ch2 < ch10. */
   function naturalCompare(a, b) {
     var pa = String(a).toLowerCase().split(/(\d+)/);
@@ -108,6 +138,7 @@
 
   /**
    * Array mode: partition a flat list of pages using run lengths.
+   * Only images directly in the picked root are used; subfolders are ignored.
    *
    *   [1,4,4,1] over 10 pages -> [1] [2,3,4,5] [6,7,8,9] [10]
    *
@@ -115,7 +146,7 @@
    * Returns [{ count, pages: [entry...] }] where count=1 means "leave as-is".
    */
   function partitionByArray(files, counts) {
-    var pages = files.filter(function (f) { return isImage(shortName(f.relPath)); })
+    var pages = files.filter(isRootImage)
       .sort(function (a, b) { return naturalCompare(shortName(a.relPath), shortName(b.relPath)); });
 
     var sum = counts.reduce(function (a, b) { return a + b; }, 0);
@@ -127,6 +158,7 @@
       err.code = "MISMATCH";
       err.sum = sum;
       err.pages = pages.length;
+      err.message2 = { sum: sum, pages: pages.length };
       throw err;
     }
 
@@ -144,15 +176,28 @@
     return pages.map(function (p) { return stemOf(shortName(p.relPath)); }).join("");
   }
 
-  /** Parse "[1, 4, 4, 1]" or "1,4,4,1" into [1,4,4,1]. Throws on bad input. */
+  /**
+   * Parse "[1, 4, 4, 1]", "1,4,4,1" or the Chinese "1，4，4，1" into
+   * [1,4,4,1]. Throws on bad input. Full-width brackets are accepted too.
+   */
   function parseCounts(text) {
-    var s = String(text).trim().replace(/[\[\]]/g, "");
+    var s = String(text).trim().replace(/[\[\]\uFF3B\uFF3D]/g, "");
     if (!s) return [];
-    var parts = s.split(/[,\s]+/).filter(function (x) { return x !== ""; });
+    var parts = s.split(/[,\uFF0C\u3001\s]+/).filter(function (x) { return x !== ""; });
     var out = parts.map(function (x) {
-      if (!/^\d+$/.test(x)) throw new Error("Not a whole number: " + x);
+      if (!/^\d+$/.test(x)) {
+        var bad = new Error("Not a whole number: " + x);
+        bad.code = "NOT_WHOLE";
+        bad.value = x;
+        throw bad;
+      }
       var n = parseInt(x, 10);
-      if (n < 1) throw new Error("Counts must be at least 1 (got " + n + ")");
+      if (n < 1) {
+        var small = new Error("Counts must be at least 1 (got " + n + ")");
+        small.code = "TOO_SMALL";
+        small.value = n;
+        throw small;
+      }
       return n;
     });
     return out;
@@ -163,6 +208,8 @@
     extOf: extOf,
     stemOf: stemOf,
     isImage: isImage,
+    isRootImage: isRootImage,
+    countImages: countImages,
     naturalCompare: naturalCompare,
     splitRel: splitRel,
     groupByFolder: groupByFolder,

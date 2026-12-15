@@ -12,6 +12,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -23,9 +24,27 @@ html, body {
 
 main { max-width: 760px; margin: 0 auto; padding: 32px 18px 56px; }
 
+.header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 header h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
 header .sub { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; }
 header .sub strong { color: var(--ok); font-weight: 600; }
+.lang { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.lang select { padding: 5px 8px; font-size: 12.5px; }
+
+.notice {
+  margin-top: 12px; padding: 11px 13px; border-radius: 9px;
+  background: #f3f7ff; border: 1px solid #d6e4ff;
+}
+.notice b { font-size: 13px; color: #1e4fb8; }
+.notice p { margin: 4px 0 0; font-size: 12.5px; color: #35506f; line-height: 1.6; }
+.muted { color: var(--muted); font-size: 12.5px; }
+
+.example { margin-top: 10px; background: #f8fafc; border: 1px dashed var(--line); border-radius: 9px; padding: 9px 11px; }
+.example .ex-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.example pre {
+  margin: 0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #334155; white-space: pre; overflow-x: auto;
+}
 
 .card {
   background: var(--card);
@@ -39,6 +58,7 @@ header .sub strong { color: var(--ok); font-weight: 600; }
 
 .hint { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
 .hint.small { font-size: 12.5px; margin: 8px 0 0; }
+.hint.err-text { color: var(--err); }
 .hint code, code { background: #eef2f7; padding: 1px 4px; border-radius: 4px; font-size: 12.5px; }
 
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -74,14 +94,22 @@ header .sub strong { color: var(--ok); font-weight: 600; }
 .mode input { margin-top: 3px; }
 .mode b { display: block; font-size: 14px; }
 .mode em { color: var(--muted); font-style: normal; font-size: 12.5px; }
+.mode-count {
+  display: inline-block; margin-top: 5px; padding: 2px 8px;
+  border-radius: 999px; background: #e8f6ee; color: #0f7a43;
+  font-size: 12px; font-weight: 600;
+}
 
 .panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.array-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .panel label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-.panel input[type="text"] {
-  width: 100%; padding: 9px 11px; border: 1px solid var(--line);
+.array-row { display: flex; gap: 8px; align-items: stretch; }
+.array-row input[type="text"] {
+  flex: 1; min-width: 0; padding: 9px 11px; border: 1px solid var(--line);
   border-radius: 8px; font-size: 14px; margin-bottom: 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+.array-row .btn { margin-bottom: 8px; white-space: nowrap; }
 
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1; }
 .field span { font-size: 12.5px; color: var(--muted); }
@@ -106,6 +134,39 @@ select {
 #result .done { color: var(--ok); }
 #result .fail { color: var(--err); }
 
-.progress { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+/* Run feedback sits directly under the Stitch button so it cannot be missed. */
+.status-box {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.progress-wrap { margin-bottom: 10px; }
+.progress-track {
+  height: 9px; border-radius: 999px; background: #e7eef7; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; width: 0; border-radius: 999px; background: var(--accent);
+  transition: width 180ms ease;
+}
+.progress-text { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+
+.done-banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid #b7e3c8; background: #ecf9f1; border-radius: 10px;
+  padding: 12px 14px;
+}
+.done-banner.warn { border-color: #f5d28a; background: #fff8e8; }
+.done-icon {
+  flex: 0 0 21px; width: 21px; height: 21px; border-radius: 50%;
+  background: #0f7a43; color: #fff; font-size: 13px; line-height: 21px;
+  text-align: center; font-weight: 700;
+}
+.done-banner.warn .done-icon { background: #b26a00; }
+.done-copy strong { display: block; font-size: 14px; color: #0f7a43; }
+.done-banner.warn .done-copy strong { color: #8a5200; }
+.done-copy span { display: block; margin-top: 3px; font-size: 12.5px; color: var(--text); }
+
+.result-block { margin-top: 12px; }
+.result-block h3 {
+  margin: 0 0 4px; font-size: 13px; color: var(--muted); font-weight: 600;
+}
 
 footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 18px; }

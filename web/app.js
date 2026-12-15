@@ -1,22 +1,45 @@
 /*
- * app.js — wires the page to the core logic and the canvas engine.
+ * app.js — wires the page to the core logic, canvas engine and translations.
  */
 (function () {
   "use strict";
 
   var Core = window.StitchCore;
   var Canvas = window.StitchCanvas;
+  var I18n = window.StitchI18n;
 
   var $ = function (id) { return document.getElementById(id); };
+  var t = function (key, vars) { return I18n.t(key, vars); };
+  var plural = I18n.plural;
 
   var state = {
-    files: [],        // [{ file, relPath, name }]
-    mode: "folder",   // "folder" | "array"
-    counts: [],       // parsed counts for array mode
-    format: "jpeg",   // "jpeg" | "png"
-    destHandle: null, // FileSystemDirectoryHandle when saving to a folder
+    files: [],          // [{ file, relPath, name }]
+    sourceKind: "",     // "folder" | "files"
+    mode: "folder",     // "folder" | "array"
+    counts: [],
+    countsApplied: false,
+    format: "jpeg",     // "jpeg" | "png"
+    destHandle: null,   // FileSystemDirectoryHandle when saving to a folder
     busy: false,
+    lastDone: null,     // keeps the completion banner translatable
   };
+
+  function errMsg(e) {
+    if (!e) return t("errGeneric", { msg: "" });
+    switch (e.code) {
+      case "NOT_WHOLE": return t("errNotWhole", { x: e.value });
+      case "TOO_SMALL": return t("errTooSmall", { n: e.value });
+      case "MISMATCH": return t("errMismatch", e.message2 || {});
+      case "DECODE": return t("errDecode", { name: e.name2 || e.message });
+      case "EMPTY_CANVAS": return t("errEmptyCanvas");
+      case "ENCODE": return t("errEncode");
+      default: return t("errGeneric", { msg: e.message || String(e) });
+    }
+  }
+
+  function isCancelled(e) {
+    return e && (e.name === "AbortError" || e.name === "SecurityError" && /cancel/i.test(e.message || ""));
+  }
 
   // ---------------------------------------------------------------------
   // Source picking
@@ -25,7 +48,7 @@
     var list = Array.prototype.slice.call(ev.target.files || []);
     setFiles(list.map(function (f) {
       return { file: f, relPath: f.webkitRelativePath || f.name, name: f.name };
-    }));
+    }), "folder");
     ev.target.value = "";
   }
 
@@ -33,23 +56,49 @@
     var list = Array.prototype.slice.call(ev.target.files || []);
     setFiles(list.map(function (f) {
       return { file: f, relPath: f.name, name: f.name };
-    }));
+    }), "files");
     ev.target.value = "";
   }
 
-  function setFiles(files) {
-    state.files = files;
-    var info = $("sourceInfo");
-    if (!files.length) {
-      info.textContent = "No folder chosen.";
-      info.className = "info";
-    } else {
-      var imgs = files.filter(function (f) { return Core.isImage(f.name); }).length;
-      info.textContent = files.length + " file" + (files.length === 1 ? "" : "s") +
-        " selected (" + imgs + " image" + (imgs === 1 ? "" : "s") + ").";
-      info.className = "info ok";
+  async function onNativeDirPicked() {
+    try {
+      setFiles(await Canvas.pickSourceDirectory(), "folder");
+    } catch (e) {
+      if (!isCancelled(e)) {
+        var info = $("sourceInfo");
+        info.textContent = errMsg(e);
+        info.className = "info err";
+        info.hidden = false;
+      }
     }
-    refresh();
+  }
+
+  function setFiles(files, kind) {
+    state.files = files;
+    state.sourceKind = kind || "";
+    updateModeCounts();
+    applyCounts(); // re-check the count sum against the new page count
+  }
+
+  /** One count per mode, shown next to each option — no ambiguous total. */
+  function updateModeCounts() {
+    var info = $("sourceInfo");
+    info.hidden = true;
+    info.textContent = "";
+    info.className = "info";
+
+    var c = Core.countImages(state.files);
+    var folderCount = $("folderCount");
+    var arrayCount = $("arrayCount");
+    if (!state.files.length) {
+      folderCount.hidden = true;
+      arrayCount.hidden = true;
+      return;
+    }
+    folderCount.hidden = false;
+    arrayCount.hidden = false;
+    folderCount.textContent = t("modeFolderCount", { n: c.images });
+    arrayCount.textContent = t("modeArrayCount", { n: c.root });
   }
 
   // ---------------------------------------------------------------------
@@ -63,14 +112,14 @@
   function refresh() {
     state.mode = currentMode();
     $("arrayPanel").hidden = state.mode !== "array";
+    $("folderExample").hidden = state.mode !== "folder";
+    $("arrayExample").hidden = state.mode !== "array";
     renderPlan();
     $("runBtn").disabled = state.busy || !state.files.length || !hasWork();
     $("clearBtn").disabled = state.busy || !state.files.length;
   }
 
-  function hasWork() {
-    return buildPlan().ok;
-  }
+  function hasWork() { return buildPlan().ok; }
 
   /**
    * Turn the picked files into a plan:
@@ -94,21 +143,18 @@
         kind: "folder",
         groups: groups,
         loose: g.loose,
-        error: groups.length ? null : "No subfolder with images was found.",
+        error: groups.length ? null : t("planNoGroups"),
       };
     }
 
-    // Array mode
-    var imgs = state.files.filter(function (f) { return Core.isImage(f.name); });
     if (!state.counts.length) {
-      return { ok: false, kind: "array", groups: [], loose: [],
-               error: "Enter counts such as [1, 4, 4, 1]." };
+      return { ok: false, kind: "array", groups: [], loose: [], error: t("planNoCounts") };
     }
     try {
       var parts = Core.partitionByArray(state.files, state.counts);
       var agroups = parts.map(function (p, i) {
         return {
-          label: "part " + (i + 1) + " (" + p.count + " page" + (p.count === 1 ? "" : "s") + ")",
+          label: t("groupArray", { i: i + 1, n: p.count, s: plural(p.count, "", "s") }),
           pages: p.pages,
           name: Core.outputStem(p.pages),
           isSingle: p.count === 1,
@@ -116,8 +162,42 @@
       });
       return { ok: true, kind: "array", groups: agroups, loose: [], error: null };
     } catch (e) {
-      return { ok: false, kind: "array", groups: [], loose: [], error: e.message };
+      return { ok: false, kind: "array", groups: [], loose: [], error: errMsg(e) };
     }
+  }
+
+  /** Parse the counts field on every keystroke, not only on Preview. */
+  function applyCounts() {
+    var text = $("countsInput").value;
+    var hint = $("arrayHint");
+    try {
+      var parsed = Core.parseCounts(text);
+      var pageCount = Core.countImages(state.files).root;
+      var sum = parsed.reduce(function (a, b) { return a + b; }, 0);
+      if (parsed.length && pageCount > 0 && sum !== pageCount) {
+        var mismatch = new Error("Counts do not match page count");
+        mismatch.code = "MISMATCH";
+        mismatch.message2 = { sum: sum, pages: pageCount };
+        throw mismatch;
+      }
+      state.counts = parsed;
+      state.countsApplied = parsed.length > 0;
+      if (parsed.length) {
+        hint.textContent = t("countsApplied", {
+          n: parsed.length, s: plural(parsed.length, "", "s"),
+          total: sum, p: plural(sum, "", "s"),
+        });
+      } else {
+        hint.innerHTML = t("countsHintHtml");
+      }
+      hint.className = "hint small";
+    } catch (e) {
+      state.counts = [];
+      state.countsApplied = false;
+      hint.textContent = errMsg(e);
+      hint.className = "hint small err-text";
+    }
+    refresh();
   }
 
   // ---------------------------------------------------------------------
@@ -144,17 +224,17 @@
       var d = document.createElement("div");
       d.className = "group";
 
-      var t = document.createElement("div");
-      t.className = "gtitle";
-      t.textContent = g.label;
-      d.appendChild(t);
+      var title = document.createElement("div");
+      title.className = "gtitle";
+      title.textContent = g.label;
+      d.appendChild(title);
 
-      var o = document.createElement("div");
-      o.className = "gout";
-      o.textContent = g.isSingle
-        ? "→ " + g.name + " (left as-is)"
-        : "→ " + g.name + "." + (state.format === "png" ? "png" : "jpg");
-      d.appendChild(o);
+      var out = document.createElement("div");
+      out.className = "gout";
+      out.textContent = g.isSingle
+        ? t("leftAsIs", { name: g.name })
+        : t("outputName", { name: g.name, ext: state.format === "png" ? "png" : "jpg" });
+      d.appendChild(out);
 
       var ol = document.createElement("ol");
       g.pages.forEach(function (p) {
@@ -169,11 +249,66 @@
     if (plan.loose && plan.loose.length) {
       var l = document.createElement("div");
       l.className = "loose";
-      l.textContent = "Left untouched (" + plan.loose.length + "): " +
-        plan.loose.map(function (p) { return Core.shortName(p.relPath); }).slice(0, 12).join(", ") +
-        (plan.loose.length > 12 ? " …" : "");
+      l.textContent = t("loose", {
+        n: plan.loose.length,
+        names: plan.loose.map(function (p) { return Core.shortName(p.relPath); }).slice(0, 12).join(", ") +
+          (plan.loose.length > 12 ? " …" : ""),
+      });
       box.appendChild(l);
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // Destination
+  // ---------------------------------------------------------------------
+  function updateDestHint() {
+    $("destHint").textContent = state.destHandle
+      ? t("destChosen", { name: state.destHandle.name })
+      : (Canvas.canSaveToFolder() ? t("destHintSupported") : t("destHintUnsupported"));
+    $("destHint").className = "hint small";
+  }
+
+  async function chooseDest() {
+    if (!Canvas.canSaveToFolder()) return;
+    try {
+      var handle = state.destHandle || await Canvas.pickDestination();
+      state.destHandle = handle;
+      $("destSelect").value = "folder";
+      updateDestHint();
+    } catch (e) {
+      state.destHandle = null;
+      $("destSelect").value = "download";
+      $("destHint").textContent = isCancelled(e) ? t("destCancelled") : errMsg(e);
+      $("destHint").className = "hint small err-text";
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Run feedback — always visible right under the Stitch button
+  // ---------------------------------------------------------------------
+  function setProgress(frac, text) {
+    $("progressFill").style.width = Math.round(frac * 100) + "%";
+    $("progressText").textContent = text;
+  }
+
+  function showDone(done) {
+    state.lastDone = done;
+    renderDone();
+  }
+
+  function renderDone() {
+    var d = state.lastDone;
+    if (!d) return;
+    $("doneTitle").textContent = t(d.titleKey);
+    var vars = d.vars || {};
+    if (vars.zipName) vars = Object.assign({}, vars, { name: t("zipName") });
+    var detail = t(d.detailKey, vars);
+    if (d.failed) detail += " " + t("doneFailures", { f: d.failed });
+    $("doneDetail").textContent = detail;
+    var banner = $("doneBanner");
+    banner.classList.toggle("warn", !!d.failed);
+    banner.querySelector(".done-icon").textContent = d.failed ? "!" : "✓";
+    banner.hidden = false;
   }
 
   // ---------------------------------------------------------------------
@@ -187,6 +322,7 @@
     var format = $("formatSelect").value; // "jpeg" | "png"
     var mime = format === "png" ? "image/png" : "image/jpeg";
     var ext = format === "png" ? ".png" : ".jpg";
+    var packageMode = $("packageSelect").value; // "zip" | "individual"
 
     var useFolder = $("destSelect").value === "folder";
     var dirHandle = null;
@@ -194,60 +330,103 @@
       try {
         dirHandle = state.destHandle || await Canvas.pickDestination();
         state.destHandle = dirHandle;
+        updateDestHint();
       } catch (e) {
-        // User cancelled the picker: stay on downloads.
-        $("destSelect").value = "download";
-        $("destHint").textContent = "Folder not chosen — results will download instead.";
         useFolder = false;
+        $("destSelect").value = "download";
+        $("destHint").textContent = isCancelled(e) ? t("destCancelled") : errMsg(e);
+        $("destHint").className = "hint small err-text";
       }
     }
 
     state.busy = true;
     $("runBtn").disabled = true;
-    var resultCard = $("resultCard");
     var resultBox = $("result");
-    resultCard.hidden = false;
+    state.lastDone = null;
+    $("doneBanner").hidden = true;
+    $("statusBox").hidden = false;
+    $("progressWrap").hidden = false;
+    setProgress(0, t("progressStart"));
     resultBox.innerHTML = "";
-    var progress = document.createElement("div");
-    progress.className = "progress";
-    progress.textContent = "Starting…";
-    resultBox.appendChild(progress);
 
     var written = 0, skipped = 0, failed = 0;
+    var outputs = [];
+    var total = plan.groups.length;
 
-    for (var i = 0; i < plan.groups.length; i++) {
+    for (var i = 0; i < total; i++) {
       var g = plan.groups[i];
-      progress.textContent = "Stitching " + (i + 1) + " of " + plan.groups.length + " — " + g.label + "…";
+      setProgress(i / total, t("progressStep", { i: i + 1, total: total, label: g.label }));
 
       if (g.isSingle) {
-        // A count of 1 (or a one-image folder) means: leave the page as-is.
-        // Nothing to encode; we simply do not produce a new file for it.
-        addResult(resultBox, g.name + ext, "left as-is", "skipped");
+        // A count of 1 means: leave the page as-is.
+        addResult(resultBox, g.name + ext, t("resultSkipped"), "skipped");
         skipped++;
-        continue;
+      } else {
+        try {
+          var out = await Canvas.stitchPages(g.pages, { mime: mime, quality: 1 });
+          outputs.push({ name: g.name + ext, blob: out.blob, dims: out.width + "×" + out.height });
+        } catch (e) {
+          addResult(resultBox, g.name + ext, t("resultFailed", { msg: errMsg(e) }), "fail");
+          failed++;
+        }
       }
+      setProgress((i + 1) / total, t("progressStepDone", { i: i + 1, total: total }));
+    }
 
+    if (outputs.length && packageMode === "zip") {
+      setProgress(1, t("progressPacking"));
       try {
-        var out = await Canvas.stitchPages(g.pages, { mime: mime, quality: 1 });
-        var filename = g.name + ext;
-
+        var zipName = t("zipName");
+        var zipBlob = await Canvas.makeZip(outputs.map(function (o) {
+          return { name: o.name, blob: o.blob };
+        }));
         if (useFolder && dirHandle) {
-          await Canvas.writeInto(dirHandle, filename, out.blob);
-          addResult(resultBox, filename, out.width + "×" + out.height + " — saved to folder", "done");
+          await Canvas.writeInto(dirHandle, zipName, zipBlob);
+          addResult(resultBox, zipName, t("resultZipSaved", { n: outputs.length }), "done");
         } else {
-          Canvas.downloadBlob(out.blob, filename);
-          addResult(resultBox, filename, out.width + "×" + out.height + " — downloaded", "done");
+          Canvas.downloadBlob(zipBlob, zipName);
+          addResult(resultBox, zipName, t("resultZipDownloaded", { n: outputs.length }), "done");
+        }
+        written += outputs.length;
+      } catch (e) {
+        addResult(resultBox, t("zipName"), t("resultFailed", { msg: errMsg(e) }), "fail");
+        failed += outputs.length;
+      }
+    } else {
+      for (var j = 0; j < outputs.length; j++) {
+        var o = outputs[j];
+        if (useFolder && dirHandle) {
+          await Canvas.writeInto(dirHandle, o.name, o.blob);
+          addResult(resultBox, o.name, o.dims + " — " + t("resultSavedFolder"), "done");
+        } else {
+          Canvas.downloadBlob(o.blob, o.name);
+          addResult(resultBox, o.name, o.dims + " — " + t("resultDownloaded"), "done");
         }
         written++;
-      } catch (e) {
-        addResult(resultBox, g.name + ext, "failed: " + e.message, "fail");
-        failed++;
       }
     }
 
-    progress.textContent = "Done. " + written + " stitched" +
-      (skipped ? ", " + skipped + " left as-is" : "") +
-      (failed ? ", " + failed + " failed" : "") + ".";
+    $("progressWrap").hidden = true;
+
+    var folderName = (useFolder && dirHandle) ? dirHandle.name : "";
+    var vars = { n: written, f: failed, s: skipped, folder: folderName,
+                 zipName: packageMode === "zip" };
+    var detailKey;
+    if (written && packageMode === "zip") {
+      detailKey = folderName ? "doneZipSaved" : "doneZipDownloaded";
+    } else if (written) {
+      detailKey = folderName ? "doneIndividualSaved" : "doneIndividualDownloaded";
+    } else if (!failed && skipped) {
+      detailKey = "doneOnlySkipped";
+    } else {
+      detailKey = "doneNothing";
+    }
+    showDone({
+      titleKey: failed ? "doneWarnTitle" : "doneTitle",
+      detailKey: detailKey,
+      vars: vars,
+      failed: failed,
+    });
 
     state.busy = false;
     $("runBtn").disabled = false;
@@ -268,40 +447,57 @@
   }
 
   // ---------------------------------------------------------------------
+  // Language
+  // ---------------------------------------------------------------------
+  function applyLanguage() {
+    I18n.apply(document);
+    updateModeCounts();
+    applyCounts();       // re-render the dynamic counts hint in the new language
+    updateDestHint();
+    renderDone();
+    refresh();
+  }
+
+  // ---------------------------------------------------------------------
   // Wiring
   // ---------------------------------------------------------------------
   function init() {
+    I18n.onChange(applyLanguage);
+
+    $("langSelect").addEventListener("change", function (ev) {
+      I18n.set(ev.target.value);
+    });
+
+    if (Canvas.canPickFolder()) {
+      $("dirNativeBtn").hidden = false;
+      $("dirFallbackLabel").hidden = true;
+      $("destFolderOpt").disabled = false;
+      $("destPickBtn").hidden = false;
+    }
+    $("dirNativeBtn").addEventListener("click", onNativeDirPicked);
     $("dirInput").addEventListener("change", onDirPicked);
     $("fileInput").addEventListener("change", onFilesPicked);
 
     document.querySelectorAll('input[name="mode"]').forEach(function (r) {
-      r.addEventListener("change", refresh);
+      r.addEventListener("change", function () {
+        refresh();
+        if (currentMode() === "array") {
+          // Make it obvious that the field is ready for typing.
+          var input = $("countsInput");
+          input.focus();
+          input.select();
+        }
+      });
     });
 
-    $("applyCounts").addEventListener("click", function () {
-      try {
-        state.counts = Core.parseCounts($("countsInput").value);
-        $("arrayHint").textContent = state.counts.length
-          ? "Will make " + state.counts.length + " part" + (state.counts.length === 1 ? "" : "s") +
-            " from " + state.counts.reduce(function (a, b) { return a + b; }, 0) + " page(s)."
-          : "Each number is how many pages go into the next image. A 1 leaves a page as-is.";
-        $("arrayHint").className = "hint small";
-      } catch (e) {
-        state.counts = [];
-        $("arrayHint").textContent = e.message;
-        $("arrayHint").className = "hint small";
-        $("arrayHint").style.color = "var(--err)";
-      }
-      refresh();
-    });
+    $("countsInput").addEventListener("input", applyCounts);
+    $("applyCounts").addEventListener("click", applyCounts);
 
-    if (Canvas.canSaveToFolder()) {
-      $("destFolderOpt").disabled = false;
-      $("destHint").textContent = "“Choose a folder” asks for write access when you click Stitch.";
-    } else {
-      $("destSelect").disabled = false;
-      $("destHint").textContent = "Your browser can’t write into a chosen folder — results download to Downloads.";
-    }
+    $("destSelect").addEventListener("change", function () {
+      if ($("destSelect").value === "folder") chooseDest();
+      else { state.destHandle = null; updateDestHint(); }
+    });
+    $("destPickBtn").addEventListener("click", chooseDest);
 
     $("formatSelect").addEventListener("change", function () {
       state.format = $("formatSelect").value;
@@ -312,13 +508,26 @@
     $("runBtn").addEventListener("click", run);
     $("clearBtn").addEventListener("click", function () {
       setFiles([]);
-      $("resultCard").hidden = true;
+      $("statusBox").hidden = true;
+      $("progressWrap").hidden = true;
+      $("doneBanner").hidden = true;
+      $("result").innerHTML = "";
+      state.lastDone = null;
       $("planCard").hidden = true;
       $("countsInput").value = "";
       state.counts = [];
+      state.countsApplied = false;
+      $("arrayHint").innerHTML = t("countsHintHtml");
       state.destHandle = null;
+      $("destSelect").value = "download";
+      updateDestHint();
+      refresh();
     });
 
+    applyCounts();
+    updateModeCounts();
+    I18n.apply(document);
+    updateDestHint();
     refresh();
   }
 
@@ -329,5 +538,12 @@
   }
 
   // Expose for headless testing.
-  window.__stitchApp = { state: state, buildPlan: buildPlan, refresh: refresh };
+  window.__stitchApp = {
+    state: state,
+    buildPlan: buildPlan,
+    refresh: refresh,
+    applyCounts: applyCounts,
+    chooseDest: chooseDest,
+    setFiles: setFiles,
+  };
 })();

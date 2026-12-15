@@ -1,103 +1,156 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stitch Long — turn paginated images into one long image</title>
-<meta name="description" content="Stitch paginated images into long vertical images. Runs entirely in your browser — nothing is uploaded.">
+<title>多图拼条漫助手 — 把分页图片拼成一张长图</title>
+<meta name="description" content="把分页图片拼成长图。完全在浏览器本地运行，图片不会上传。">
 <link rel="stylesheet" href="style.css">
+<script src="i18n.js"></script>
 </head>
 <body>
 <main>
   <header>
-    <h1>Stitch Long</h1>
-    <p class="sub">Turn paginated images into one long image. <strong>Everything stays on your computer — nothing is uploaded.</strong></p>
+    <div class="header-row">
+      <h1 data-i18n="headerTitle">多图拼条漫助手</h1>
+      <label class="lang">
+        <span data-i18n="language">界面语言</span>
+        <select id="langSelect" aria-label="Language">
+          <option value="zh" selected>中文</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+    </div>
+    <p class="sub" data-i18n-html="headerSubHtml">把分页图片拼成一张长图。<strong>全部在本地完成——图片不会上传。</strong><br>默认输入的多图为同一尺寸；宽度不同的图片会自动居中，空白处补白。</p>
   </header>
 
   <section class="card">
-    <h2>1. Pick your source folder</h2>
-    <p class="hint">
-      Choose the folder that holds your pages. The two modes below decide how they are grouped.
-    </p>
+    <h2 data-i18n="step1">1. 选择图片来源</h2>
     <div class="row">
-      <label class="btn primary" for="dirInput">Choose folder…</label>
+      <button id="dirNativeBtn" class="btn primary" type="button" data-i18n="pickFolder" hidden>选择文件夹…</button>
+      <label id="dirFallbackLabel" class="btn primary" for="dirInput" data-i18n="pickFolder">选择文件夹…</label>
       <input id="dirInput" type="file" webkitdirectory multiple hidden>
-      <label class="btn" for="fileInput">Choose images…</label>
+      <label class="btn" for="fileInput" data-i18n="pickImages">选择图片…</label>
       <input id="fileInput" type="file" accept="image/*" multiple hidden>
-      <span id="sourceInfo" class="info">No folder chosen.</span>
+      <span id="sourceInfo" class="info" hidden></span>
     </div>
-    <p class="hint small">
-      Folder picker supports Chrome, Edge, Safari and Firefox on desktop. On mobile or if the
-      folder option is unavailable, use “Choose images” and select the pages directly.
-    </p>
+    <p class="hint small" data-i18n="folderFallbackHint">桌面版 Chrome / Edge / Safari / Firefox 都支持选择文件夹。在手机上无法选文件夹时，可用“选择图片”一次选中多张图片。</p>
+    <div class="notice">
+      <b data-i18n="privacyTitle">关于“上传”提示</b>
+      <p data-i18n-html="privacyHtml">弹窗会问“允许此网站查看和复制文件吗？”，这只是本地读取授权，图片不会离开设备。</p>
+    </div>
   </section>
 
   <section class="card">
-    <h2>2. How should the pages be grouped?</h2>
+    <h2 data-i18n="step2">2. 页面如何分组？</h2>
     <div class="modes">
       <label class="mode">
         <input type="radio" name="mode" value="folder" checked>
         <span>
-          <b>Folder mode</b>
-          <em>Each subfolder becomes one long image. Loose images in the root are left alone.</em>
+          <b data-i18n="modeFolder">文件夹模式</b>
+          <em data-i18n="modeFolderDesc">将选中根目录下每个子文件夹内的图拼成一张长图；根目录的散图保持不变。</em>
+          <span id="folderCount" class="mode-count" hidden></span>
         </span>
       </label>
       <label class="mode">
         <input type="radio" name="mode" value="array">
         <span>
-          <b>Array mode</b>
-          <em>Flat pages, split by counts. <code>[1,4,4,1]</code> over 10 pages = 1 alone, 4 merged, 4 merged, 1 alone.</em>
+          <b data-i18n="modeArray">指定拼图数量模式</b>
+          <em data-i18n-html="modeArrayDescHtml">按数字拼合页面，<code>[1,4,4,1]</code> 表示 将10 页按顺序拼成：单页、4 页合并、4 页合并、单页。输出结果共4页。</em>
+          <span id="arrayCount" class="mode-count" hidden></span>
         </span>
       </label>
     </div>
 
+    <div id="folderExample" class="example">
+      <span class="ex-label" data-i18n="exampleTitle">示例</span>
+      <pre data-i18n="folderExample">选中的根目录  book/
+├─ ch1/   p1.jpg p2.jpg p3.jpg   →  p1p2p3.jpg
+├─ ch2/   p4.jpg p5.jpg         →  p4p5.jpg
+└─ cover.jpg                   →  不动（散图）</pre>
+    </div>
+
     <div id="arrayPanel" class="panel" hidden>
-      <label for="countsInput">Counts</label>
-      <input id="countsInput" type="text" placeholder="[1, 4, 4, 1]" value="">
-      <button id="applyCounts" class="btn">Preview</button>
-      <p id="arrayHint" class="hint small">Each number is how many pages go into the next image. A <code>1</code> leaves a page as-is.</p>
+      <div class="array-head">
+        <label for="countsInput" data-i18n="countsLabel">定义分组</label>
+      </div>
+      <div class="array-row">
+        <input id="countsInput" type="text" data-i18n-placeholder="countsPlaceholder" placeholder="[1, 4, 4, 1]" autocomplete="off" spellcheck="false">
+        <button id="applyCounts" class="btn" type="button" data-i18n="preview">应用 / 预览</button>
+      </div>
+      <p id="arrayHint" class="hint small" aria-live="polite" data-i18n-html="countsHintHtml">每个数字表示下一张长图包含几页；<code>1</code> 表示该页保持原样。数字可以直接修改，修改后会自动重新预览。</p>
+      <p class="hint small" data-i18n="arrayScopeHint">只读取所选根目录里的图片，子文件夹会被忽略；要拼子文件夹请用“文件夹模式”。</p>
+      <div id="arrayExample" class="example">
+        <span class="ex-label" data-i18n="exampleTitle">示例</span>
+        <pre data-i18n="arrayExample">10 张图片  p1.jpg … p10.jpg
+[1, 4, 4, 1]
+→ p1.jpg                 （单页）
+→ p2p3p4p5.jpg           （4 页合并）
+→ p6p7p8p9.jpg           （4 页合并）
+→ p10.jpg                （单页）
+输出结果共 4 张</pre>
+      </div>
     </div>
   </section>
 
   <section class="card">
-    <h2>3. Output</h2>
+    <h2 data-i18n="step3">3. 输出</h2>
     <div class="row">
       <label class="field">
-        <span>Format</span>
+        <span data-i18n="formatLabel">格式</span>
         <select id="formatSelect">
-          <option value="jpeg" selected>JPEG — quality 100 (recommended)</option>
-          <option value="png">PNG — lossless, larger files</option>
+          <option value="jpeg" selected data-i18n="formatJpeg">JPEG — 质量 100（推荐）</option>
+          <option value="png" data-i18n="formatPng">PNG — 无损，文件更大</option>
         </select>
       </label>
       <label class="field">
-        <span>Save to</span>
-        <select id="destSelect">
-          <option value="download" selected>Downloads folder</option>
-          <option value="folder" id="destFolderOpt" disabled>Choose a folder…</option>
+        <span data-i18n="packageLabel">打包方式</span>
+        <select id="packageSelect">
+          <option value="zip" selected data-i18n="packageZip">ZIP 压缩包（一次下载，推荐）</option>
+          <option value="individual" data-i18n="packageIndividual">逐个下载文件</option>
         </select>
       </label>
+      <label class="field">
+        <span data-i18n="saveToLabel">保存到</span>
+        <select id="destSelect">
+          <option value="download" selected data-i18n="destDownload">下载文件夹</option>
+          <option value="folder" id="destFolderOpt" disabled data-i18n="destFolder">我选择的本地文件夹…</option>
+        </select>
+      </label>
+      <button id="destPickBtn" class="btn" type="button" data-i18n="chooseDest" hidden>选择文件夹…</button>
     </div>
-    <p id="destHint" class="hint small">“Choose a folder” is available in Chrome and Edge only. Other browsers download the results.</p>
+    <p id="destHint" class="hint small" aria-live="polite" data-i18n="destHintUnsupported">当前浏览器不支持写入指定文件夹，结果会下载到“下载”文件夹。</p>
 
     <div class="actions">
-      <button id="runBtn" class="btn primary" disabled>Stitch</button>
-      <button id="clearBtn" class="btn" disabled>Clear</button>
+      <button id="runBtn" class="btn primary" disabled data-i18n="run">开始拼接</button>
+      <button id="clearBtn" class="btn" disabled data-i18n="clear">清空</button>
+    </div>
+
+    <div id="statusBox" class="status-box" hidden>
+      <div id="progressWrap" class="progress-wrap" hidden>
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        <div id="progressText" class="progress-text" aria-live="polite"></div>
+      </div>
+      <div id="doneBanner" class="done-banner" hidden>
+        <b class="done-icon" aria-hidden="true"></b>
+        <div class="done-copy">
+          <strong id="doneTitle"></strong>
+          <span id="doneDetail"></span>
+        </div>
+      </div>
+      <div class="result-block">
+        <h3 data-i18n="result">结果</h3>
+        <div id="result"></div>
+      </div>
     </div>
   </section>
 
   <section class="card" id="planCard" hidden>
-    <h2>Plan</h2>
+    <h2 data-i18n="plan">处理计划</h2>
     <div id="plan"></div>
   </section>
 
-  <section class="card" id="resultCard" hidden>
-    <h2>Result</h2>
-    <div id="result"></div>
-  </section>
-
-  <footer>
-    <p>No account, no upload, no server. This page is a static file — you can save it and run it offline.</p>
-  </footer>
+  <footer data-i18n="footer">无账号、不上传、无服务器。本页是静态文件，保存后可离线使用。</footer>
 </main>
 
 <script src="stitch-core.js"></script>

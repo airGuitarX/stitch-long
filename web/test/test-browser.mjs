@@ -11,7 +11,9 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");          // repo root
 const WEB = path.join(ROOT, "web");
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME_PATH ||
+  (fs.existsSync(MAC_CHROME) ? MAC_CHROME : "google-chrome");
 const PORT = 9333;
 const PAGE_URL = process.env.PAGE_URL ||
   ("file://" + path.join(WEB, "index.html").split(path.sep).map(encodeURIComponent).join("/").replace("file:///%2F", "file:///"));
@@ -163,12 +165,88 @@ async function main() {
     await sleep(900);
 
     const title = await cdp.eval("document.title");
-    check("page loads", title.includes("Stitch Long"), title);
+    check("page loads", title.includes("多图拼条漫助手"), title);
 
     const hasCore = await cdp.eval(
-      "typeof window.StitchCore === 'object' && typeof window.StitchCanvas === 'object' && typeof window.__stitchApp === 'object'"
+      "typeof window.StitchCore === 'object' && typeof window.StitchCanvas === 'object' && typeof window.StitchI18n === 'object' && typeof window.__stitchApp === 'object'"
     );
     check("scripts loaded", hasCore);
+
+    // ---- Chinese is the default language ----
+    const lang = await cdp.eval(`({
+      lang: document.documentElement.lang,
+      step1: document.querySelector('[data-i18n="step1"]').textContent,
+      title: document.title,
+      header: document.querySelector("h1").textContent,
+      sub: document.querySelector(".sub").textContent,
+      select: document.getElementById("langSelect").value,
+      notice: document.querySelector(".notice p").textContent
+    })`);
+    check("default language is Chinese",
+      lang.lang === "zh-CN" && lang.select === "zh" && lang.step1.includes("选择图片来源"),
+      JSON.stringify(lang));
+    check("title and header use the new brand",
+      lang.title.includes("多图拼条漫助手") &&
+      lang.header === "多图拼条漫助手", lang.title + " / " + lang.header);
+    check("header explains the default same-size input assumption",
+      lang.sub.includes("默认输入的多图为同一尺寸") && lang.sub.includes("居中"), lang.sub);
+    check("privacy note shows a localized permission prompt",
+      lang.notice.includes("允许此网站查看和复制文件吗？") &&
+      !lang.notice.includes("Allow this site") && lang.notice.includes("不会离开"), lang.notice);
+
+    const copy = await cdp.eval(`({
+      hintGone: !document.querySelector('[data-i18n="step1Hint"]'),
+      fallback: document.querySelector('[data-i18n="folderFallbackHint"]').textContent,
+      folderDesc: document.querySelector('[data-i18n="modeFolderDesc"]').textContent,
+      arrayLabel: document.querySelector('[data-i18n="modeArray"]').textContent,
+      arrayDesc: document.querySelector('[data-i18n-html="modeArrayDescHtml"]').textContent,
+      countsLabel: document.querySelector('[data-i18n="countsLabel"]').textContent,
+      folderExampleVisible: !document.getElementById("folderExample").hidden,
+      folderExample: document.querySelector('[data-i18n="folderExample"]').textContent
+    })`);
+    check("step-1 hint deleted", copy.hintGone);
+    check("mobile hint says images, not pages",
+      copy.fallback.includes("多张图片") && !copy.fallback.includes("页面"), copy.fallback);
+    check("folder-mode copy and diagram updated",
+      copy.folderDesc === "将选中根目录下每个子文件夹内的图拼成一张长图；根目录的散图保持不变。" &&
+      copy.folderExampleVisible && copy.folderExample.includes("p1p2p3.jpg"), JSON.stringify(copy));
+    check("array-mode copy and labels updated",
+      copy.arrayLabel === "指定拼图数量模式" && copy.countsLabel === "定义分组" &&
+      copy.arrayDesc.includes("输出结果共4页"), JSON.stringify(copy));
+
+    const scope = await cdp.eval(`({
+      hint: document.querySelector('[data-i18n="arrayScopeHint"]').textContent,
+      notice: document.querySelector(".notice p").textContent,
+      packageDefault: document.getElementById("packageSelect").value,
+      zipOption: document.querySelector('#packageSelect option[value="zip"]').textContent
+    })`);
+    check("array mode says subfolders are ignored",
+      scope.hint.includes("子文件夹会被忽略"), scope.hint);
+    check("notice quotes the permission dialog in Chinese",
+      scope.notice.includes("允许此网站查看和复制文件吗？"), scope.notice);
+    check("ZIP packaging is the default",
+      scope.packageDefault === "zip" && scope.zipOption.includes("一次下载"), JSON.stringify(scope));
+
+    const toggle = await cdp.eval(`(() => {
+      const s = document.getElementById("langSelect");
+      s.value = "en"; s.dispatchEvent(new Event("change", { bubbles: true }));
+      const en = { lang: document.documentElement.lang,
+                   step: document.querySelector('[data-i18n="step1"]').textContent,
+                   notice: document.querySelector(".notice p").textContent,
+                   zip: window.StitchI18n.t("zipName") };
+      s.value = "zh"; s.dispatchEvent(new Event("change", { bubbles: true }));
+      return { en: en, zh: document.querySelector('[data-i18n="step1"]').textContent,
+               zhNotice: document.querySelector(".notice p").textContent,
+               zhZip: window.StitchI18n.t("zipName") };
+    })()`);
+    check("language toggle works both ways",
+      toggle.en.lang === "en" && toggle.en.step.includes("Pick your source") &&
+      toggle.zh.includes("选择图片来源"), JSON.stringify(toggle));
+    check("permission prompt and ZIP name follow the UI language",
+      toggle.en.notice.includes("Allow this site to view and copy files?") &&
+      toggle.en.zip === "stitch-long.zip" &&
+      toggle.zhNotice.includes("允许此网站查看和复制文件吗？") &&
+      toggle.zhZip === "拼图结果.zip", JSON.stringify(toggle));
 
     // ---- array mode logic ----
     const preview = await cdp.eval(`(() => {
@@ -291,6 +369,267 @@ async function main() {
     })()`);
     check("UI array plan via DOM", arrayUi.ok === true && arrayUi.n === 4, JSON.stringify(arrayUi));
     check("UI array names/singles", arrayUi.names.join(" ") === "p1 p2p3p4p5 p6p7p8p9 p10" && arrayUi.singles.join(",") === "true,false,false,true", arrayUi.names.join(" "));
+
+    // ---- counts field is genuinely editable and applies on every keystroke ----
+    const liveCounts = await cdp.eval(`(() => {
+      const app = window.__stitchApp;
+      const input = document.getElementById("countsInput");
+      const hint = document.getElementById("arrayHint");
+      const editable = !input.disabled && !input.readOnly;
+      const files = Array.from({ length: 6 }, (_, i) => {
+        const n = "p" + (i + 1) + ".jpg";
+        return { relPath: "book/" + n, name: n,
+                 file: new File([new Uint8Array([1])], n, { type: "image/jpeg" }) };
+      });
+      app.setFiles(files, "files");
+      input.value = "1，2，3";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const applied = { counts: app.state.counts.slice(), hint: hint.textContent,
+                        groups: app.buildPlan().groups.length,
+                        runDisabled: document.getElementById("runBtn").disabled };
+      input.value = "[1, 2]";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const mismatch = { hint: hint.textContent, counts: app.state.counts.slice(),
+                         runDisabled: document.getElementById("runBtn").disabled };
+      return { editable: editable, applied: applied, mismatch: mismatch };
+    })()`);
+    check("counts field is editable", liveCounts.editable);
+    check("counts apply on input, Chinese commas accepted",
+      liveCounts.applied.counts.join(",") === "1,2,3" &&
+      liveCounts.applied.hint.includes("已应用 3 段") &&
+      liveCounts.applied.groups === 3 && liveCounts.applied.runDisabled === false,
+      JSON.stringify(liveCounts.applied));
+    check("localized mismatch feedback disables Stitch",
+      liveCounts.mismatch.hint.includes("数字之和") &&
+      liveCounts.mismatch.counts.length === 0 && liveCounts.mismatch.runDisabled === true,
+      JSON.stringify(liveCounts.mismatch));
+
+    // ---- real keyboard input (not just synthetic events) edits the field ----
+    const typedSetup = await cdp.eval(`(() => {
+      const app = window.__stitchApp;
+      const files = Array.from({ length: 10 }, (_, i) => {
+        const n = "p" + (i + 1) + ".jpg";
+        return { relPath: "book/" + n, name: n,
+                 file: new File([new Uint8Array([1])], n, { type: "image/jpeg" }) };
+      });
+      app.setFiles(files, "files");
+      document.querySelector('input[name="mode"][value="array"]').checked = true;
+      app.refresh();
+      const input = document.getElementById("countsInput");
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      return { focused: document.activeElement === input,
+               exampleVisible: !document.getElementById("arrayExample").hidden,
+               readOnly: input.readOnly, disabled: input.disabled };
+    })()`);
+    await cdp.send("Input.insertText", { text: "[1, 4, 4, 1]" });
+    await sleep(100);
+    const typedResult = await cdp.eval(`({
+      value: document.getElementById("countsInput").value,
+      counts: window.__stitchApp.state.counts.slice(),
+      groups: window.__stitchApp.buildPlan().groups.length
+    })`);
+    check("real typing edits the counts field and array diagram shows",
+      typedSetup.focused && !typedSetup.readOnly && !typedSetup.disabled &&
+      typedSetup.exampleVisible && typedResult.value === "[1, 4, 4, 1]" &&
+      typedResult.counts.join(",") === "1,4,4,1" && typedResult.groups === 4,
+      JSON.stringify({ typedSetup, typedResult }));
+
+    // ---- Save-to picker opens immediately, without pressing Stitch ----
+    const dest = await cdp.eval(`(async () => {
+      const calls = [];
+      window.showDirectoryPicker = async (opts) => {
+        calls.push(opts.mode);
+        return { name: "测试输出文件夹" };
+      };
+      document.getElementById("destFolderOpt").disabled = false;
+      const sel = document.getElementById("destSelect");
+      sel.value = "folder";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      return { calls: calls, value: sel.value, handle: !!window.__stitchApp.state.destHandle,
+               hint: document.getElementById("destHint").textContent };
+    })()`);
+    check("Save-to folder opens picker immediately",
+      dest.calls.length === 1 && dest.calls[0] === "readwrite" &&
+      dest.value === "folder" && dest.handle === true &&
+      dest.hint.includes("测试输出文件夹"), JSON.stringify(dest));
+
+    // ---- native source picker: Chinese paths, grouping, no "upload" input ----
+    const source = await cdp.eval(`(async () => {
+      const fileHandle = (name) => ({
+        kind: "file", name: name,
+        getFile: async () => new File([new Uint8Array([1])], name, { type: "image/jpeg" }),
+      });
+      window.showDirectoryPicker = async (opts) => ({
+        name: "空气吉他",
+        entries: async function* () {
+          yield ["第1章", { kind: "directory", name: "第1章", entries: async function* () {
+            yield ["p1.jpg", fileHandle("p1.jpg")];
+            yield ["p2.jpg", fileHandle("p2.jpg")];
+          }}];
+          yield ["cover.jpg", fileHandle("cover.jpg")];
+          yield ["notes.txt", fileHandle("notes.txt")];
+        },
+      });
+      const entries = await window.StitchCanvas.pickSourceDirectory();
+      document.querySelector('input[name="mode"][value="folder"]').checked = true;
+      window.__stitchApp.setFiles(entries, "folder");
+      const plan = window.__stitchApp.buildPlan();
+      const sel = document.getElementById("destSelect");
+      sel.value = "download"; sel.dispatchEvent(new Event("change", { bubbles: true }));
+      window.__stitchApp.state.destHandle = null;
+      return {
+        paths: entries.map((e) => e.relPath),
+        groups: plan.groups.map((g) => g.label),
+        loose: plan.loose.map((x) => x.name),
+        runDisabled: document.getElementById("runBtn").disabled,
+      };
+    })()`);
+    check("native source picker keeps Chinese folder paths",
+      source.paths.join("|") === "空气吉他/第1章/p1.jpg|空气吉他/第1章/p2.jpg|空气吉他/cover.jpg",
+      JSON.stringify(source.paths));
+    check("native source picker groups and leaves loose pages alone",
+      source.groups.join(",") === "第1章/" && source.loose.join(",") === "cover.jpg" &&
+      source.runDisabled === false, JSON.stringify(source));
+
+    // ---- array mode uses only images directly in the picked root ----
+    const arrayScope = await cdp.eval(`(() => {
+      const app = window.__stitchApp;
+      const mk = (rel) => ({ relPath: rel, name: rel.split("/").pop(),
+                            file: new File([new Uint8Array([1])], rel.split("/").pop()) });
+      const files = [
+        mk("book/p1.jpg"), mk("book/p2.jpg"),
+        mk("book/ch1/p3.jpg"), mk("book/ch1/p4.jpg"),
+      ];
+      document.querySelector('input[name="mode"][value="array"]').checked = true;
+      app.setFiles(files, "folder");
+      document.getElementById("countsInput").value = "[1, 1]";
+      app.applyCounts();
+      const p = app.buildPlan();
+      return { ok: p.ok, names: p.groups.map((g) => g.name),
+               sourceHidden: document.getElementById("sourceInfo").hidden,
+               folderCount: document.getElementById("folderCount").textContent,
+               arrayCount: document.getElementById("arrayCount").textContent };
+    })()`);
+    check("array mode skips images in subfolders",
+      arrayScope.ok === true && arrayScope.names.join(",") === "p1,p2", JSON.stringify(arrayScope));
+    check("each mode shows its own count and the old total display is gone",
+      arrayScope.sourceHidden === true &&
+      arrayScope.folderCount === "4 张可拼" &&
+      arrayScope.arrayCount === "当前目录下 2 张可拼", JSON.stringify(arrayScope));
+
+    // ---- the exact folder shape from the user's screenshot: 6 root + 13 nested = 19 ----
+    const exact = await cdp.eval(`(() => {
+      const app = window.__stitchApp;
+      const mk = (r) => ({ relPath: r, name: r.split("/").pop(),
+                          file: new File([new Uint8Array([1])], r.split("/").pop()) });
+      const files = [];
+      for (let i = 0; i < 6; i++) files.push(mk("x/p" + i + ".jpg"));
+      for (let i = 0; i < 13; i++) files.push(mk("x/New Folder/a" + i + ".jpg"));
+      app.setFiles(files, "folder");
+      return {
+        folderCount: document.getElementById("folderCount").textContent,
+        arrayCount: document.getElementById("arrayCount").textContent,
+        sourceHidden: document.getElementById("sourceInfo").hidden,
+        folderVisible: !document.getElementById("folderCount").hidden,
+        arrayVisible: !document.getElementById("arrayCount").hidden,
+      };
+    })()`);
+    check("19-image folder shows 19 for folder mode and 6 for array mode",
+      exact.folderCount === "19 张可拼" && exact.arrayCount === "当前目录下 6 张可拼" &&
+      exact.sourceHidden === true && exact.folderVisible && exact.arrayVisible,
+      JSON.stringify(exact));
+
+    // ---- ZIP writer produces a valid store-only archive with UTF-8 names ----
+    const zip = await cdp.eval(`(async () => {
+      const CV = window.StitchCanvas;
+      const files = [
+        { name: "中文名.jpg", blob: new Blob([new Uint8Array([1,2,3])]) },
+        { name: "p2.jpg", blob: new Blob([new Uint8Array([4,5])]) },
+      ];
+      const z = await CV.makeZip(files);
+      const buf = new Uint8Array(await z.arrayBuffer());
+      const dv = new DataView(buf.buffer);
+      let eocd = -1;
+      for (let i = buf.length - 22; i >= 0; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      const nameLen = dv.getUint16(26, true);
+      const first = new TextDecoder().decode(buf.slice(30, 30 + nameLen));
+      return { type: z.type, size: buf.length, localSig: dv.getUint32(0, true),
+               eocd: eocd, entries: eocd >= 0 ? dv.getUint16(eocd + 8, true) : -1,
+               first: first };
+    })()`);
+    check("ZIP archive is structurally valid with Chinese filenames",
+      zip.type === "application/zip" && zip.localSig === 0x04034b50 &&
+      zip.eocd > 0 && zip.entries === 2 && zip.first === "中文名.jpg",
+      JSON.stringify(zip));
+
+    // ---- end to end: Stitch downloads one ZIP by default, with visible feedback ----
+    const zipRun = await cdp.eval(`(async () => {
+      const CV = window.StitchCanvas;
+      const app = window.__stitchApp;
+      const origStitch = CV.stitchPages, origDownload = CV.downloadBlob;
+      let dl = null, during = null;
+      CV.stitchPages = async () => {
+        during = {
+          boxVisible: !document.getElementById("statusBox").hidden,
+          barVisible: !document.getElementById("progressWrap").hidden,
+          width: document.getElementById("progressFill").style.width,
+          text: document.getElementById("progressText").textContent,
+          bannerHidden: document.getElementById("doneBanner").hidden,
+        };
+        return {
+          blob: new Blob([new Uint8Array([9,9,9])], { type: "image/jpeg" }),
+          width: 10, height: 10,
+        };
+      };
+      CV.downloadBlob = (blob, name) => { dl = { name: name, type: blob.type, size: blob.size }; };
+      const files = Array.from({ length: 4 }, (_, i) => {
+        const n = "p" + (i + 1) + ".jpg";
+        return { relPath: "book/" + n, name: n, file: new File([new Uint8Array([1])], n) };
+      });
+      app.setFiles(files, "files");
+      document.querySelector('input[name="mode"][value="array"]').checked = true;
+      document.getElementById("countsInput").value = "[2, 2]";
+      app.applyCounts();
+      document.getElementById("packageSelect").value = "zip";
+      document.getElementById("destSelect").value = "download";
+      document.getElementById("runBtn").click();
+      await new Promise((r) => setTimeout(r, 400));
+      CV.stitchPages = origStitch; CV.downloadBlob = origDownload;
+      return {
+        dl: dl,
+        result: document.getElementById("result").textContent,
+        during: during,
+        done: {
+          hidden: document.getElementById("doneBanner").hidden,
+          title: document.getElementById("doneTitle").textContent,
+          detail: document.getElementById("doneDetail").textContent,
+          barHidden: document.getElementById("progressWrap").hidden,
+          nearButton: document.getElementById("runBtn").closest(".card").contains(document.getElementById("statusBox")),
+          oldCardGone: !document.getElementById("resultCard"),
+        },
+      };
+    })()`);
+    check("Stitch downloads one ZIP by default with a Chinese filename",
+      zipRun.dl && zipRun.dl.name === "拼图结果.zip" &&
+      zipRun.dl.type === "application/zip" && zipRun.result.includes("已打包下载"),
+      JSON.stringify(zipRun));
+    check("progress bar shows under the button while stitching",
+      zipRun.during && zipRun.during.boxVisible && zipRun.during.barVisible &&
+      zipRun.during.bannerHidden && zipRun.during.width.endsWith("%") &&
+      zipRun.during.text.includes("正在拼接"), JSON.stringify(zipRun.during));
+    check("completion banner confirms the download next to the button",
+      zipRun.done.hidden === false &&
+      zipRun.done.title.includes("处理完成") &&
+      zipRun.done.detail.includes("拼图结果.zip") &&
+      zipRun.done.detail.includes("下载") &&
+      zipRun.done.barHidden === true &&
+      zipRun.done.nearButton === true && zipRun.done.oldCardGone === true,
+      JSON.stringify(zipRun.done));
 
     cdp.close();
   } finally {

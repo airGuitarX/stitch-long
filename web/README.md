@@ -1,52 +1,68 @@
-# Web version
+# 网页版（多图拼条漫助手）
 
-Static files, no build step, no dependencies.
+纯静态文件，无需构建，无第三方依赖。默认中文，右上角可切换英文（选择会保存在浏览器本地；也支持 `?lang=en` 参数）。
+
+默认输入的多图为同一尺寸；宽度不同的图片会自动居中、空白处补白（画布宽度取最宽的一张）。
 
 ```
 web/
-  index.html        the page
-  style.css         styling
-  stitch-core.js    pure logic: sorting, grouping, partitioning, naming
-  stitch-canvas.js  browser: decode, stitch, encode, save
-  app.js            UI wiring
-  test/             browser test suite
+  index.html        页面
+  style.css         样式
+  i18n.js           中英文文案、语言检测与切换
+  stitch-core.js    纯逻辑：排序、分组、分段、命名
+  stitch-canvas.js  浏览器：解码、拼接、编码、保存、文件夹权限
+  app.js            UI 逻辑
+  test/             单元测试 + 浏览器测试
 ```
 
-Open `index.html` directly, or serve it:
+直接打开 `index.html`，或起一个本地服务器：
 
 ```bash
 npm run serve      # http://localhost:8080
 ```
 
-## Tests
+## 文件选择的两条路径
 
-The suite drives headless Chrome over the DevTools Protocol and checks the
-real behaviour: grouping, array partitioning, output naming, canvas
-dimensions, narrow-page centring, encoding, and — importantly — that **no
-image data is ever sent over the network**.
+- Chrome / Edge：使用 `showDirectoryPicker()`，浏览器弹出的是**本地读取授权**，不会出现“上传 N 个文件到该网站？”的措辞。
+- 其他浏览器：回退到 `<input webkitdirectory>`。浏览器可能写“上传”，那只是读取权限提示，页面不会发起任何网络请求。页面上的蓝色说明框也解释了这一点。
+
+数组模式的数字输入是实时生效的：边输入边校验，支持中文逗号 `1，4，4，1`；数字之和与页面数不符时立刻显示错误并禁用“开始拼接”。数组模式**只读取所选根目录中的图片，子文件夹会被忽略**。
+
+来源处不再显示总数。两个模式选项后分别显示各自可用张数：有 6 张根目录图片 + 13 张子文件夹图片时，文件夹模式显示 `19 张可拼`，数量模式显示 `当前目录下 6 张可拼`。
+
+输出默认用零依赖的 store-only ZIP 打包成 `拼图结果.zip` 一次下载（英文界面为 `stitch-long.zip`），支持中文文件名；也可在“打包方式”里改回逐个下载。
+
+运行反馈放在「开始拼接」按钮正下方：处理中显示分段进度条，完成后收起进度条并显示绿色完成横幅（文件名、张数、下载去向）。这样即使浏览器记住下载授权、第二次不再弹窗，也能明确知道任务已完成。详细文件清单在同一区域内，不再单独放在页面底部。
+
+“保存到 → 我选择的本地文件夹…”或“选择文件夹…”按钮会**立即**打开系统文件夹窗口；选好后可直接按“开始拼接”，不会再次弹窗。
+
+## 测试
+
+不需要 Playwright —— 项目用 Node 内置 `WebSocket` + `fetch` 直接驱动无头 Chrome 的 DevTools 协议，零 npm 依赖：
 
 ```bash
-npm test
+npm run test:unit    # 纯逻辑：中文路径、自然排序、分段、中文逗号、忽略子文件夹、数量分层等（10 项）
+npm test             # 单元测试 + 浏览器测试（共 57 项）
 ```
 
-Requires Google Chrome on macOS. The test reads fixture pages from
-`.tmp-fixture/` in the repo root; create them first (see `README.md` at the
-root for the layout) or point `FIXTURE_URL` at your own.
+浏览器测试验证真实行为：中文默认语言、中英切换、可编辑的数组输入与本地化错误、输出文件夹即时弹窗、中文目录读取与分组、画布尺寸、窄页居中、JPEG/PNG 编码，以及**图片数据绝不离开本机**。
 
-### Environment variables
+浏览器测试需要本机 Google Chrome。默认路径为 macOS 的 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`，其他系统可用环境变量覆盖：
 
-| Variable | Purpose |
+```bash
+CHROME_PATH=/usr/bin/google-chrome npm run test:browser
+```
+
+### 环境变量
+
+| 变量 | 用途 |
 |---|---|
-| `PAGE_URL` | Which page to test. Defaults to the local `file://` copy. |
-| `FIXTURE_URL` | Where the test images are served from. Defaults to the local `.tmp-fixture/` folder. |
+| `PAGE_URL` | 被测页面地址，默认为本地 `file://` 副本。 |
+| `FIXTURE_URL` | 测试图片来源，默认为仓库根目录的 `.tmp-fixture/`。 |
+| `CHROME_PATH` | Chrome 可执行文件路径。 |
 
-When testing a live deployment, the fixture must be **same-origin** with the
-page — Chrome's Private Network Access rules block a public page from
-fetching a `127.0.0.1` origin.
+测试线上部署时，测试图片必须与页面**同源**：Chrome 的 Private Network Access 规则会阻止公网页面访问 `127.0.0.1`。
 
-## Privacy
+## 隐私
 
-The page loads only its own HTML, CSS and JavaScript. Images are read from
-disk by the browser, stitched on the local canvas, and saved back to disk. The
-test suite asserts that zero requests leave the page's origin and that no
-request uses POST or PUT.
+页面只加载自己的 HTML、CSS 和 JavaScript。图片从磁盘读取、在本地画布拼接、再保存回磁盘。测试断言零个跨域请求、零个 POST/PUT 请求。
