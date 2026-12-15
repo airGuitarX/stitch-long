@@ -30,7 +30,7 @@ npm run serve      # http://localhost:8080
 
 来源处不再显示总数。两个模式选项后分别显示各自可用张数：有 6 张根目录图片 + 13 张子文件夹图片时，文件夹模式显示 `19 张可拼`，数量模式显示 `当前目录下 6 张可拼`。
 
-输出默认用零依赖的 store-only ZIP 打包成 `拼图结果.zip` 一次下载（英文界面为 `stitch-long.zip`），支持中文文件名；也可在“打包方式”里改回逐个下载。
+输出默认打包成 `拼图结果.zip` 一次下载（英文界面为 `stitch-long.zip`），支持中文文件名；也可在“打包方式”里改回逐个下载。
 
 运行反馈放在「开始拼接」按钮正下方：处理中显示分段进度条，完成后收起进度条并显示绿色完成横幅（文件名、张数、下载去向）。这样即使浏览器记住下载授权、第二次不再弹窗，也能明确知道任务已完成。详细文件清单在同一区域内，不再单独放在页面底部。
 
@@ -38,30 +38,18 @@ npm run serve      # http://localhost:8080
 
 ## 测试
 
-不需要 Playwright —— 项目用 Node 内置 `WebSocket` + `fetch` 直接驱动无头 Chrome 的 DevTools 协议，零 npm 依赖：
-
 ```bash
-npm run test:unit    # 纯逻辑：中文路径、自然排序、分段、中文逗号、忽略子文件夹、数量分层等（10 项）
-npm test             # 单元测试 + 浏览器测试（共 58 项）
+npm run test:unit    # 核心逻辑（10 项）
+npm test             # 单元测试 + 浏览器测试（58 项）
 ```
 
-浏览器测试验证真实行为：中文默认语言、中英切换、可编辑的数组输入与本地化错误、输出文件夹即时弹窗、中文目录读取与分组、画布尺寸、窄页居中、JPEG/PNG 编码，以及**图片数据绝不离开本机**。
-
-浏览器测试需要本机 Google Chrome。默认路径为 macOS 的 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`，其他系统可用环境变量覆盖：
+浏览器测试在真实 Chrome 中验证界面、分组、编码与本地处理流程。需要本机安装 Google Chrome；其他系统可指定路径：
 
 ```bash
 CHROME_PATH=/usr/bin/google-chrome npm run test:browser
 ```
 
-### 环境变量
-
-| 变量 | 用途 |
-|---|---|
-| `PAGE_URL` | 被测页面地址，默认为本地 `file://` 副本。 |
-| `FIXTURE_URL` | 测试图片来源，默认为仓库根目录的 `.tmp-fixture/`。 |
-| `CHROME_PATH` | Chrome 可执行文件路径。 |
-
-测试线上部署时，测试图片必须与页面**同源**：Chrome 的 Private Network Access 规则会阻止公网页面访问 `127.0.0.1`。
+可用环境变量 `PAGE_URL`、`FIXTURE_URL` 覆盖被测页面和测试图片来源。
 
 ## 隐私
 

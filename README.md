@@ -76,14 +76,14 @@ Safari 和 Firefox 会把结果下载到“下载”文件夹。手机浏览器�
 
 ## 测试
 
-不需要 Playwright：项目自带**零依赖**测试，直接驱动无头 Chrome 的 DevTools 协议。
+单元测试覆盖核心逻辑；浏览器测试在真实 Chrome 中验证界面行为。共 58 项。
 
 ```bash
-npm run test:unit    # 纯逻辑单元测试，毫秒级，不需要浏览器
-npm test             # 单元测试 + 真实浏览器测试（58 项）
+npm run test:unit    # 仅单元测试
+npm test             # 单元测试 + 浏览器测试
 ```
 
-浏览器测试覆盖：中文默认语言与中英切换、数组模式实时编辑与错误提示、输出文件夹选择立即弹窗、中文目录读取与分组、画布尺寸/居中/编码、以及“无上传请求”。需要本机装有 Google Chrome；可用 `CHROME_PATH=/path/to/chrome npm run test:browser` 指定路径。详见 [web/README.md](web/README.md)。
+浏览器测试需要本机安装 Google Chrome。详见 [web/README.md](web/README.md)。
 
 ---
 
@@ -102,8 +102,6 @@ stitch/
   stitch_long.py    命令行版本（Python + Pillow）
   README.md         命令行版本说明
 ```
-
-`stitch-core.js` 是零依赖的普通 JavaScript，可以直接在 Node 里单测。
 
 ## 命令行版本的依赖
 
