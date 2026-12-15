@@ -1,0 +1,177 @@
+/*
+ * stitch-core.js — pure logic, no DOM.
+ *
+ * Mirrors stitch_long.py's discovery rules:
+ *   - natural sort (p2 before p10)
+ *   - folder mode: every immediate subfolder with images = one group
+ *   - array mode:  run-length partition, e.g. [1,4,4,1] over 10 pages
+ *   - output name = source stems joined in order (p2.jpg + p3.jpg -> p2p3)
+ *
+ * Exposed on window.StitchCore and module.exports so Node can test it.
+ */
+(function (root) {
+  "use strict";
+
+  var IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"];
+
+  function extOf(name) {
+    var i = name.lastIndexOf(".");
+    return i < 0 ? "" : name.slice(i).toLowerCase();
+  }
+
+  function stemOf(name) {
+    var i = name.lastIndexOf(".");
+    return i < 0 ? name : name.slice(0, i);
+  }
+
+  function isImage(name) {
+    return IMAGE_EXTS.indexOf(extOf(name)) >= 0 && name.charAt(0) !== ".";
+  }
+
+  /** Natural sort key: p2 < p10, ch2 < ch10. */
+  function naturalCompare(a, b) {
+    var pa = String(a).toLowerCase().split(/(\d+)/);
+    var pb = String(b).toLowerCase().split(/(\d+)/);
+    var n = Math.min(pa.length, pb.length);
+    for (var i = 0; i < n; i++) {
+      var x = pa[i], y = pb[i];
+      if (x === y) continue;
+      var xn = /^\d+$/.test(x), yn = /^\d+$/.test(y);
+      if (xn && yn) {
+        var d = parseInt(x, 10) - parseInt(y, 10);
+        if (d !== 0) return d;
+      } else {
+        return x < y ? -1 : 1;
+      }
+    }
+    return pa.length - pb.length;
+  }
+
+  /**
+   * Relative path of a file from a folder picker, e.g. "book/ch1/p1.jpg".
+   * Returns { dir, name, parts } — parts is the path split by "/".
+   */
+  function splitRel(relPath) {
+    var parts = String(relPath).split("/").filter(function (s) { return s !== ""; });
+    var name = parts.pop() || "";
+    return { parts: parts, dir: parts.join("/"), name: name };
+  }
+
+  /**
+   * Folder mode. `files` is [{ relPath, name, file }] from the picker.
+   * The first path segment is the root the user picked; the next segment is
+   * the group folder. Files directly in the root are loose and untouched.
+   *
+   * Returns { root, groups: [{ folder, images: [entry...] }], loose: [entry...] }
+   */
+  function groupByFolder(files, only) {
+    var rootName = "";
+    var groups = {};
+    var loose = [];
+    var first = true;
+
+    files.forEach(function (f) {
+      var rel = splitRel(f.relPath);
+      if (first) { rootName = rel.parts[0] || ""; first = false; }
+      var relParts = rel.parts.slice(1); // drop the picked root
+
+      if (relParts.length === 0) {
+        if (isImage(rel.name)) loose.push(f);
+        return;
+      }
+      var folder = relParts[0];
+      if (folder.charAt(0) === "." || folder.charAt(0) === "_") return;
+      if (only && only.indexOf(folder) < 0) return;
+      if (!isImage(rel.name)) return;
+      if (!groups[folder]) groups[folder] = [];
+      groups[folder].push(f);
+    });
+
+    var list = Object.keys(groups).sort(naturalCompare).map(function (folder) {
+      return {
+        folder: folder,
+        images: groups[folder].sort(function (a, b) {
+          return naturalCompare(shortName(a.relPath), shortName(b.relPath));
+        }),
+      };
+    });
+
+    return { root: rootName, groups: list, loose: loose.sort(function (a, b) {
+      return naturalCompare(shortName(a.relPath), shortName(b.relPath));
+    }) };
+  }
+
+  function shortName(relPath) {
+    var p = String(relPath).split("/");
+    return p[p.length - 1];
+  }
+
+  /**
+   * Array mode: partition a flat list of pages using run lengths.
+   *
+   *   [1,4,4,1] over 10 pages -> [1] [2,3,4,5] [6,7,8,9] [10]
+   *
+   * Throws on a length mismatch so the caller can show the error.
+   * Returns [{ count, pages: [entry...] }] where count=1 means "leave as-is".
+   */
+  function partitionByArray(files, counts) {
+    var pages = files.filter(function (f) { return isImage(shortName(f.relPath)); })
+      .sort(function (a, b) { return naturalCompare(shortName(a.relPath), shortName(b.relPath)); });
+
+    var sum = counts.reduce(function (a, b) { return a + b; }, 0);
+    if (sum !== pages.length) {
+      var err = new Error(
+        "Spec sums to " + sum + " but found " + pages.length +
+        " page" + (pages.length === 1 ? "" : "s") + "."
+      );
+      err.code = "MISMATCH";
+      err.sum = sum;
+      err.pages = pages.length;
+      throw err;
+    }
+
+    var out = [];
+    var idx = 0;
+    counts.forEach(function (c) {
+      out.push({ count: c, pages: pages.slice(idx, idx + c) });
+      idx += c;
+    });
+    return out;
+  }
+
+  /** Output filename stem: stems joined in order. p2.jpg + p3.jpg -> p2p3 */
+  function outputStem(pages) {
+    return pages.map(function (p) { return stemOf(shortName(p.relPath)); }).join("");
+  }
+
+  /** Parse "[1, 4, 4, 1]" or "1,4,4,1" into [1,4,4,1]. Throws on bad input. */
+  function parseCounts(text) {
+    var s = String(text).trim().replace(/[\[\]]/g, "");
+    if (!s) return [];
+    var parts = s.split(/[,\s]+/).filter(function (x) { return x !== ""; });
+    var out = parts.map(function (x) {
+      if (!/^\d+$/.test(x)) throw new Error("Not a whole number: " + x);
+      var n = parseInt(x, 10);
+      if (n < 1) throw new Error("Counts must be at least 1 (got " + n + ")");
+      return n;
+    });
+    return out;
+  }
+
+  var api = {
+    IMAGE_EXTS: IMAGE_EXTS,
+    extOf: extOf,
+    stemOf: stemOf,
+    isImage: isImage,
+    naturalCompare: naturalCompare,
+    splitRel: splitRel,
+    groupByFolder: groupByFolder,
+    partitionByArray: partitionByArray,
+    outputStem: outputStem,
+    parseCounts: parseCounts,
+    shortName: shortName,
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.StitchCore = api;
+})(typeof window !== "undefined" ? window : globalThis);

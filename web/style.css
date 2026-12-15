@@ -1,0 +1,111 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1c2530;
+  --muted: #5c6b7a;
+  --line: #dfe5ec;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --ok: #0f7b4f;
+  --err: #b3261e;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+main { max-width: 760px; margin: 0 auto; padding: 32px 18px 56px; }
+
+header h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+header .sub { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; }
+header .sub strong { color: var(--ok); font-weight: 600; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 18px 16px;
+  margin-bottom: 14px;
+}
+
+.card h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: 0.01em; }
+
+.hint { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
+.hint.small { font-size: 12.5px; margin: 8px 0 0; }
+.hint code, code { background: #eef2f7; padding: 1px 4px; border-radius: 4px; font-size: 12.5px; }
+
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.btn {
+  display: inline-block;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.btn:hover { border-color: #b9c4d2; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.info { color: var(--muted); font-size: 13.5px; }
+.info.ok { color: var(--ok); }
+.info.err { color: var(--err); }
+
+.modes { display: grid; gap: 8px; }
+.mode {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px;
+  cursor: pointer;
+}
+.mode:has(input:checked) { border-color: var(--accent); background: #f3f7ff; }
+.mode input { margin-top: 3px; }
+.mode b { display: block; font-size: 14px; }
+.mode em { color: var(--muted); font-style: normal; font-size: 12.5px; }
+
+.panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.panel label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.panel input[type="text"] {
+  width: 100%; padding: 9px 11px; border: 1px solid var(--line);
+  border-radius: 8px; font-size: 14px; margin-bottom: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1; }
+.field span { font-size: 12.5px; color: var(--muted); }
+select {
+  padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 14px; background: #fff; color: var(--text);
+}
+
+.actions { display: flex; gap: 10px; margin-top: 14px; }
+
+#plan .group { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+#plan .group .gtitle { font-weight: 600; font-size: 13.5px; }
+#plan .group .gout { color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+#plan .group ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 12.5px; }
+#plan .loose { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+#plan .mismatch { color: var(--err); font-size: 13.5px; }
+
+#result .item { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+#result .item:last-child { border-bottom: none; }
+#result .name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+#result .meta { color: var(--muted); white-space: nowrap; }
+#result .done { color: var(--ok); }
+#result .fail { color: var(--err); }
+
+.progress { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+
+footer { color: var(--muted); font-size: 12.5px; text-align: center; margin-top: 18px; }
