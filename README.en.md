@@ -83,11 +83,26 @@ Stitching is pure copy-paste — every source pixel lands on the canvas unchange
 
 Safari and Firefox download results to your Downloads folder instead of writing into a chosen folder. Mobile browsers can pick images but not folders.
 
+## Resources, concurrency and device requirements
+
+**Whose resources are used?** The page is a set of static files. When you open the hosted URL, the browser only downloads HTML/CSS/JavaScript. Reading, decoding, stitching on a canvas, encoding and ZIP packaging all happen in your own browser — no server is involved. Save the `web/` folder locally and the whole flow works offline.
+
+**Will it lag when many people open it at once?** Not from stitching: every person uses their own CPU and memory, and the server has no compute step. The static files still have to be downloaded, though, so a busy host can still throttle or saturate its bandwidth (GitHub Pages has usage limits too). For zero contention, hand out the `web/` folder and run it locally.
+
+**Does it work on Windows?** Yes. Chrome/Edge on Windows 10/11 support the full flow, including picking a folder and writing into a chosen folder. Firefox uses the regular file picker and the Downloads folder. Paths are normalised with `/` internally — which is also what browsers report for relative paths on Windows — and Chinese folder/file names are covered by tests.
+
+**What about low-end PCs or very long strips?** It runs without server compute, but stitching uses your machine's RAM and CPU. Each group becomes one canvas: width = the widest page, height = the sum of all page heights. Browsers cap canvas dimensions and total area (desktop Chrome/Edge are commonly around 32767 px per side and ~268 million pixels in total; other browsers, GPUs and low-memory machines can be much stricter), so an extremely long group may fail. Tips:
+
+- Use folder mode to split by chapter, or array mode to cut a long comic into several strips.
+- Keep input pages the same size and avoid huge 4000 px+ scans.
+- Stitch fewer pages per batch and publish in batches; prefer JPEG — PNG uses more memory and disk.
+- Close other memory-heavy tabs.
+
 ---
 
 ## Tests
 
-Unit tests cover the core logic; browser tests verify UI behaviour in real Chrome. 62 checks total.
+Unit tests cover the core logic; browser tests verify UI behaviour in real Chrome. 63 checks total.
 
 ```bash
 npm run test:unit    # unit tests only

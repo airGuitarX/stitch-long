@@ -197,6 +197,8 @@ async function main() {
     check("no-account/offline note sits at the top, not the bottom",
       lang.footerNote.includes("无账号、不上传、无服务器") &&
       lang.footerNote.includes("离线使用") && lang.footerAtBottom === false, JSON.stringify(lang));
+    check("header says stitching uses local resources",
+      lang.footerNote.includes("本机资源"), lang.footerNote);
     check("privacy note shows a localized permission prompt",
       lang.notice.includes("允许此网站查看和复制文件吗？") &&
       !lang.notice.includes("Allow this site") && lang.notice.includes("不会离开"), lang.notice);
