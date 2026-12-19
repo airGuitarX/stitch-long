@@ -46,7 +46,7 @@ npm run serve      # http://localhost:8080
 
 ```bash
 npm run test:unit    # 核心逻辑（10 项）
-npm test             # 单元测试 + 浏览器测试（63 项）
+npm test             # 单元测试 + 浏览器测试（64 项）
 ```
 
 浏览器测试在真实 Chrome 中验证界面、分组、编码与本地处理流程。需要本机安装 Google Chrome；其他系统可指定路径：

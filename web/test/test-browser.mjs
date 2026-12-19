@@ -180,7 +180,10 @@ async function main() {
       header: document.querySelector("h1").textContent,
       sub: document.querySelector(".sub").textContent,
       footerNote: document.querySelector("header .footer-note").textContent,
-      footerAtBottom: !!document.querySelector("footer, main > .footer-note"),
+      footerAtBottom: !!document.querySelector("main > .footer-note"),
+      credit: document.querySelector(".title-block .credit").textContent,
+      repoHref: document.querySelector("footer a").getAttribute("href"),
+      repoText: document.querySelector("footer a").textContent,
       select: document.getElementById("langSelect").value,
       notice: document.querySelector(".notice p").textContent
     })`);
@@ -189,7 +192,8 @@ async function main() {
       JSON.stringify(lang));
     check("title and header use the new brand",
       lang.title.includes("多图拼条漫助手") &&
-      lang.header === "多图拼条漫助手", lang.title + " / " + lang.header);
+      lang.header === "多图拼条漫助手" &&
+      lang.credit === "by @空气吉他", lang.title + " / " + lang.header + " / " + lang.credit);
     check("header explains the default same-size input assumption",
       lang.sub.includes("默认输入的多图为同一尺寸") && lang.sub.includes("居中"), lang.sub);
     check("header highlights the CSP/Procreate webtoon use case",
@@ -199,6 +203,9 @@ async function main() {
       lang.footerNote.includes("离线使用") && lang.footerAtBottom === false, JSON.stringify(lang));
     check("header says stitching uses local resources",
       lang.footerNote.includes("本机资源"), lang.footerNote);
+    check("footer links to the GitHub repo",
+      lang.repoHref === "https://github.com/airGuitarX/stitch-long" &&
+      lang.repoText.includes("GitHub"), JSON.stringify(lang));
     check("privacy note shows a localized permission prompt",
       lang.notice.includes("允许此网站查看和复制文件吗？") &&
       !lang.notice.includes("Allow this site") && lang.notice.includes("不会离开"), lang.notice);
